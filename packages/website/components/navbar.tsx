@@ -8,6 +8,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { LanguageToggle } from "./language-toggle";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
+import packageJson from "@/package.json";
 
 export function Navbar() {
   const t = useTranslations("nav");
@@ -55,7 +56,7 @@ export function Navbar() {
           </Link>
           <span className="hidden rounded-full border border-emerald/25 bg-emerald/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald sm:inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
-            v1.0.4
+            v{packageJson.version}
           </span>
         </div>
 
