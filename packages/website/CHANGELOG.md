@@ -1,5 +1,13 @@
 # @gripper/website
 
+## 2.0.0
+
+### Major Changes
+
+- Complete official website redesign with Precision Engineering / Blueprint aesthetic, adaptive Light & Dark themes, and full EN / 简体中文 parity.
+- Added interactive live Gripper Sandbox with real-time redline spacing, X-Ray, Grid/Flex, Color Picker, Tailwind v4 toggle, OKLCH swatches, framework source badge, and live AI Prompt copy.
+- Upgraded Features Bento Grid, live Showcase preview, and interactive 18-key v2.0 Shortcuts Deck to reflect on-demand dynamic injection, Copy for AI, Design System extraction, Figma Design Overlay, Pixel Rulers, WCAG A11y Audit, and Full-Page Capture.
+
 ## 1.0.4
 
 ### Patch Changes

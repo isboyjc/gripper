@@ -1,32 +1,27 @@
 import { ChevronRight, ChevronUp, ChevronDown } from 'lucide-react'
 import { CollapsibleSection } from '../components'
 import { cn } from '@/lib/utils'
+import type { DocumentNode } from '@/types'
 import type { I18nMessages } from '@/i18n'
-
-interface DocumentNode {
-  tagName: string
-  id?: string
-  className?: string
-  isSelected?: boolean
-}
 
 interface DocumentTreeProps {
   title?: string
-  selector: string
+  tagName: string
+  id?: string
+  className?: string
   ancestors?: DocumentNode[]
   children?: DocumentNode[]
   expanded: boolean
   onToggle: () => void
   onSelectParent?: () => void
   onSelectChild?: () => void
+  onSelectAncestor?: (ancestorOffset: number) => void
+  onSelectChildAt?: (childIndex: number) => void
   canSelectParent?: boolean
   canSelectChild?: boolean
   t?: I18nMessages['toolbar']
 }
 
-/**
- * 生成节点显示文本
- */
 function formatNode(node: DocumentNode): string {
   let text = node.tagName.toLowerCase()
   if (node.id) text += `#${node.id}`
@@ -37,103 +32,102 @@ function formatNode(node: DocumentNode): string {
   return text
 }
 
-/**
- * 单个节点项
- */
-function NodeItem({ 
-  node, 
-  depth = 0, 
+function NodeItem({
+  node,
+  depth = 0,
   isSelected = false,
-  onClick 
-}: { 
+  onClick,
+}: {
   node: DocumentNode
   depth?: number
   isSelected?: boolean
   onClick?: () => void
 }) {
   return (
-    <div
-      className={cn(
-        'flex items-center gap-1 py-1 px-2 rounded text-xs font-mono',
-        'transition-colors cursor-pointer',
-        isSelected ? 'bg-info/20 text-info' : 'hover:bg-muted text-muted-foreground',
-        onClick && 'cursor-pointer'
-      )}
-      style={{ paddingLeft: `${depth * 16 + 8}px` }}
+    <button
+      type="button"
       onClick={onClick}
+      disabled={isSelected && !onClick}
+      className={cn(
+        'w-full flex items-center gap-1 py-1 px-2 rounded text-xs font-mono text-left',
+        'transition-colors',
+        isSelected
+          ? 'bg-info/15 text-info font-semibold cursor-default'
+          : 'hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer'
+      )}
+      style={{ paddingLeft: `${Math.min(depth, 6) * 14 + 8}px` }}
     >
       {depth > 0 && (
-        <span className="text-muted-foreground/50 mr-1">
-          {Array(depth).fill('│').join('')}
+        <span className="text-muted-foreground/40 mr-1 select-none">
+          {'│'.repeat(Math.min(depth, 6))}
         </span>
       )}
-      <ChevronRight size={12} className="text-muted-foreground/50" />
-      <span className={cn(
-        'truncate',
-        isSelected && 'font-medium'
-      )}>
-        {formatNode(node)}
-      </span>
-    </div>
+      <ChevronRight size={12} className="text-muted-foreground/50 shrink-0" />
+      <span className="truncate flex-1">{formatNode(node)}</span>
+      {node.inShadowDom && (
+        <span className="px-1 py-0.2 rounded text-[9px] bg-teal-500/15 text-teal-600 dark:text-teal-400 shrink-0">
+          #shadow
+        </span>
+      )}
+    </button>
   )
 }
 
 /**
- * 文档树组件 - 展示选中元素的DOM层级
+ * 文档树组件（修复 #id#id 拼接问题，支持点击任意祖先/直接子节点直达）
  */
 export function DocumentTree({
   title = 'Document',
-  selector,
+  tagName,
+  id,
+  className,
   ancestors = [],
   children = [],
   expanded,
   onToggle,
   onSelectParent,
   onSelectChild,
+  onSelectAncestor,
+  onSelectChildAt,
   canSelectParent = false,
   canSelectChild = false,
   t,
 }: DocumentTreeProps) {
-  // 解析当前选择器
-  const parts = selector.split(/(?=[.#])/)
-  const currentNode: DocumentNode = {
-    tagName: parts[0] || 'div',
-    className: parts.slice(1).filter(p => p.startsWith('.')).map(p => p.slice(1)).join(' '),
-    id: parts.find(p => p.startsWith('#'))?.slice(1),
-    isSelected: true,
-  }
+  const currentNode: DocumentNode = { tagName, id, className }
 
   return (
-    <CollapsibleSection 
-      title={title} 
-      expanded={expanded} 
+    <CollapsibleSection
+      title={title}
+      expanded={expanded}
       onToggle={onToggle}
       action={
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onSelectParent?.() }}
+            onClick={() => onSelectParent?.()}
             disabled={!canSelectParent}
             className={cn(
               'p-1 rounded transition-colors',
-              canSelectParent 
-                ? 'hover:bg-accent text-muted-foreground hover:text-foreground' 
+              canSelectParent
+                ? 'hover:bg-accent text-muted-foreground hover:text-foreground cursor-pointer'
                 : 'text-muted-foreground/30 cursor-not-allowed'
             )}
+            aria-label={t?.selectParent || 'Select Parent'}
             title={t?.selectParent || 'Select Parent'}
           >
             <ChevronUp size={14} />
           </button>
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onSelectChild?.() }}
+            onClick={() => onSelectChild?.()}
             disabled={!canSelectChild}
             className={cn(
               'p-1 rounded transition-colors',
               canSelectChild
-                ? 'hover:bg-accent text-muted-foreground hover:text-foreground'
+                ? 'hover:bg-accent text-muted-foreground hover:text-foreground cursor-pointer'
                 : 'text-muted-foreground/30 cursor-not-allowed'
             )}
+            aria-label={t?.selectChild || 'Select Child'}
             title={t?.selectChild || 'Select Child'}
           >
             <ChevronDown size={14} />
@@ -141,31 +135,32 @@ export function DocumentTree({
         </div>
       }
     >
-      <div className="py-2">
-        {/* 祖先节点 */}
+      <div className="py-1.5 px-2 space-y-0.5">
         {ancestors.map((node, index) => (
-          <NodeItem 
+          <NodeItem
             key={`ancestor-${index}`}
             node={node}
             depth={index}
-            onClick={onSelectParent}
+            onClick={() =>
+              node.ancestorOffset && onSelectAncestor
+                ? onSelectAncestor(node.ancestorOffset)
+                : onSelectParent?.()
+            }
           />
         ))}
-        
-        {/* 当前选中节点 */}
-        <NodeItem 
-          node={currentNode}
-          depth={ancestors.length}
-          isSelected
-        />
-        
-        {/* 子节点 */}
-        {children.slice(0, 1).map((node, index) => (
-          <NodeItem 
+
+        <NodeItem node={currentNode} depth={ancestors.length} isSelected />
+
+        {children.map((node, index) => (
+          <NodeItem
             key={`child-${index}`}
             node={node}
             depth={ancestors.length + 1}
-            onClick={onSelectChild}
+            onClick={() =>
+              typeof node.childIndex === 'number' && onSelectChildAt
+                ? onSelectChildAt(node.childIndex)
+                : onSelectChild?.()
+            }
           />
         ))}
       </div>

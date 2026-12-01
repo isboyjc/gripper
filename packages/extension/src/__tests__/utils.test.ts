@@ -8,8 +8,10 @@ describe('utils', () => {
     })
 
     it('应该处理条件类名', () => {
-      expect(cn('foo', false && 'bar', 'baz')).toBe('foo baz')
-      expect(cn('foo', true && 'bar', 'baz')).toBe('foo bar baz')
+      const hidden = false
+      const visible = true
+      expect(cn('foo', hidden && 'bar', 'baz')).toBe('foo baz')
+      expect(cn('foo', visible && 'bar', 'baz')).toBe('foo bar baz')
     })
 
     it('应该处理对象形式的类名', () => {

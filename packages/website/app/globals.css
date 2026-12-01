@@ -2,38 +2,60 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 240 20% 99%;
+    --foreground: 240 10% 4%;
+    --surface: 0 0% 100%;
+    --surface-subtle: 240 12% 96%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
+    --card-foreground: 240 10% 4%;
+    --primary: 240 10% 6%;
     --primary-foreground: 0 0% 98%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --border: 240 5.9% 90%;
-    --radius: 0.5rem;
+    --muted: 240 8% 94%;
+    --muted-foreground: 240 5% 42%;
+    --accent: 240 8% 93%;
+    --accent-foreground: 240 10% 6%;
+    --border: 240 7% 88%;
+    --border-strong: 240 7% 78%;
+    --radius: 0.75rem;
+
+    /* Gripper DevTools authentic semantic accents */
+    --redline: 350 89% 56%;
+    --inspect: 217 91% 56%;
+    --emerald: 158 72% 40%;
+    --grid-violet: 263 80% 58%;
+    --margin-amber: 38 92% 48%;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
+    --background: 240 10% 4%;
+    --foreground: 0 0% 97%;
+    --surface: 240 8% 7%;
+    --surface-subtle: 240 7% 10%;
+    --card: 240 8% 7%;
+    --card-foreground: 0 0% 97%;
     --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
+    --primary-foreground: 240 10% 5%;
+    --muted: 240 6% 14%;
+    --muted-foreground: 240 5% 63%;
+    --accent: 240 6% 15%;
     --accent-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
+    --border: 240 6% 16%;
+    --border-strong: 240 6% 24%;
+
+    /* Gripper DevTools authentic semantic accents (dark tuned) */
+    --redline: 350 92% 62%;
+    --inspect: 217 95% 64%;
+    --emerald: 158 76% 48%;
+    --grid-violet: 263 85% 68%;
+    --margin-amber: 38 95% 56%;
   }
 }
 
 @theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
+  --color-surface: hsl(var(--surface));
+  --color-surface-subtle: hsl(var(--surface-subtle));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
   --color-primary: hsl(var(--primary));
@@ -43,17 +65,97 @@
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
   --color-border: hsl(var(--border));
+  --color-border-strong: hsl(var(--border-strong));
+
+  --color-redline: hsl(var(--redline));
+  --color-inspect: hsl(var(--inspect));
+  --color-emerald: hsl(var(--emerald));
+  --color-grid-violet: hsl(var(--grid-violet));
+  --color-margin-amber: hsl(var(--margin-amber));
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans selection:bg-inspect/20 selection:text-foreground;
+    overflow-x: hidden;
+  }
+}
+
+/* Precision drafting blueprint grid */
+.bg-blueprint-grid {
+  background-image:
+    linear-gradient(to right, hsl(var(--border) / 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--border) / 0.55) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dark .bg-blueprint-grid {
+  background-image:
+    linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Subtle dot canvas texture */
+.bg-dot-matrix {
+  background-image: radial-gradient(hsl(var(--border-strong) / 0.7) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Authentic Gripper redline diagonal hatching */
+.bg-redline-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 3px,
+    hsl(var(--redline) / 0.14) 3px,
+    hsl(var(--redline) / 0.14) 6px
+  );
+}
+
+/* Tactile mechanical keycap */
+.keycap {
+  box-shadow:
+    0 2px 0 0 hsl(var(--border-strong)),
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.6);
+}
+
+.dark .keycap {
+  box-shadow:
+    0 2px 0 0 hsl(240 6% 4%),
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.08);
+}
+
+.keycap-pressed {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 0 hsl(var(--border-strong));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

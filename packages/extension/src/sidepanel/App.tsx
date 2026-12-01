@@ -8,21 +8,42 @@ import {
   TypographyList,
   AssetsList,
 } from './sections'
-import { PanelHeader } from './PanelHeader'
+import { DesignSystemView } from './sections/DesignSystemView'
+import { A11yView } from './sections/A11yView'
+import { PanelHeader, type SidePanelView } from './PanelHeader'
 import { detectLocale, getMessages } from '@/i18n'
-import type { SelectedElementInfo, ColorFormat } from '@/types'
+import type {
+  SelectedElementInfo,
+  ColorFormat,
+  PickedColorEntry,
+  ThemeMode,
+  DesignSystemReport,
+  A11yReport,
+} from '@/types'
 import type { Locale, I18nMessages } from '@/i18n'
 import { getExtensionVersion } from '@/lib/utils'
 
-/**
- * Side Panel 应用组件
- * 显示选中元素的详细信息
- */
+const COLOR_HISTORY_KEY = 'gripper_color_history'
+
+function getSystemAppearance(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 export function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
-  const [locale, setLocale] = useState<Locale>(detectLocale())
+  const [activeView, setActiveView] = useState<SidePanelView>('element')
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system')
+  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemAppearance)
+  const [locale, setLocale] = useState<Locale>(detectLocale)
   const [elementInfo, setElementInfo] = useState<SelectedElementInfo | null>(null)
-  const [isExtensionEnabled, setIsExtensionEnabled] = useState<boolean>(true)
+  const [designReport, setDesignReport] = useState<DesignSystemReport | null>(null)
+  const [isScanningDesign, setIsScanningDesign] = useState(false)
+  const [a11yReport, setA11yReport] = useState<A11yReport | null>(null)
+  const [isScanningA11y, setIsScanningA11y] = useState(false)
+  const [showA11yPins, setShowA11yPins] = useState(false)
+  const [liveEdits, setLiveEdits] = useState<Record<string, string>>({})
+  const [pickedHistory, setPickedHistory] = useState<PickedColorEntry[]>([])
+  const [isExtensionEnabled, setIsExtensionEnabled] = useState<boolean>(false)
   const [colorFormat, setColorFormat] = useState<ColorFormat>('HEX/HEXA')
   const [expandedSections, setExpandedSections] = useState<string[]>([
     'document',
@@ -35,87 +56,158 @@ export function App() {
   ])
   const currentTabIdRef = useRef<number | null>(null)
 
-  // 获取翻译
+  const resolvedTheme = themeMode === 'system' ? systemTheme : themeMode
   const t: I18nMessages = getMessages(locale)
 
-  // 请求默认的 html 元素信息
-  const requestDefaultHtmlInfo = useCallback(() => {
+  const sendToActiveTab = useCallback((message: Record<string, unknown>) => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_HTML_ELEMENT_INFO' }).catch(() => {
-          // Content script not loaded or tab is on restricted page
-        })
+        chrome.tabs.sendMessage(tabs[0].id, message).catch(() => {})
       }
     })
   }, [])
 
-  // 加载主题、语言和元素信息
-  useEffect(() => {
-    // 获取当前激活的 tab ID
-    const loadTabInfo = () => {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        const tabId = tabs[0]?.id
-        if (tabId) {
-          currentTabIdRef.current = tabId
-          const storageKey = `selectedElementInfo_${tabId}`
-
-          // 获取初始状态
-          chrome.storage.local.get(['theme', 'locale', storageKey], (result) => {
-            if (result.theme === 'light' || result.theme === 'dark') {
-              setTheme(result.theme)
-            }
-            if (result.locale === 'en' || result.locale === 'zh') {
-              setLocale(result.locale)
-            }
-            const elementData = result[storageKey]
-            if (elementData && typeof elementData === 'object' && 'selector' in elementData) {
-              setElementInfo(elementData as SelectedElementInfo)
-            } else {
-              // 没有选中元素，请求 html 元素信息作为默认
-              requestDefaultHtmlInfo()
-            }
-          })
+  const triggerDesignSystemScan = useCallback(() => {
+    setIsScanningDesign(true)
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs[0]?.id
+      if (!tabId) {
+        setIsScanningDesign(false)
+        return
+      }
+      chrome.tabs.sendMessage(tabId, { type: 'SCAN_DESIGN_SYSTEM' }, (res) => {
+        setIsScanningDesign(false)
+        if (chrome.runtime.lastError) return
+        if (res?.success && res.data) {
+          setDesignReport(res.data as DesignSystemReport)
         }
       })
-    }
+    })
+  }, [])
 
-    loadTabInfo()
+  const triggerA11yScan = useCallback(() => {
+    setIsScanningA11y(true)
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs[0]?.id
+      if (!tabId) {
+        setIsScanningA11y(false)
+        return
+      }
+      chrome.tabs.sendMessage(tabId, { type: 'SCAN_A11Y' }, (res) => {
+        setIsScanningA11y(false)
+        if (chrome.runtime.lastError) return
+        if (res?.success && res.data) {
+          setA11yReport(res.data as A11yReport)
+        }
+      })
+    })
+  }, [])
 
-    // 监听标签页切换
-    const handleTabActivated = (activeInfo: { tabId: number; windowId: number }) => {
-      const newTabId = activeInfo.tabId
-      if (newTabId !== currentTabIdRef.current) {
-        currentTabIdRef.current = newTabId
-        const storageKey = `selectedElementInfo_${newTabId}`
+  const handleToggleA11yPins = useCallback(() => {
+    setShowA11yPins((prev) => {
+      const next = !prev
+      sendToActiveTab({ type: 'TOGGLE_A11Y_PINS', payload: { visible: next } })
+      return next
+    })
+  }, [sendToActiveTab])
 
-        // 检查新标签页是否启用了插件
-        chrome.runtime.sendMessage({ type: 'GET_TAB_STATE', tabId: newTabId }, (response) => {
-          if (response?.success && response.data?.enabled) {
-            // 插件已启用，加载元素信息
-            setIsExtensionEnabled(true)
-            chrome.storage.local.get([storageKey], (result) => {
-              const elementData = result[storageKey]
-              if (elementData && typeof elementData === 'object' && 'selector' in elementData) {
-                setElementInfo(elementData as SelectedElementInfo)
-              } else {
-                // 没有选中元素，请求 html 元素信息
-                chrome.tabs.sendMessage(newTabId, { type: 'GET_HTML_ELEMENT_INFO' }).catch(() => {
-                  // Content script not loaded or tab is on restricted page
-                })
-              }
-            })
-          } else {
-            // 插件未启用，清空显示
-            setIsExtensionEnabled(false)
-            setElementInfo(null)
-          }
-        })
+  const syncTabState = useCallback((tabId: number) => {
+    currentTabIdRef.current = tabId
+    setShowA11yPins(false)
+    const storageKey = `selectedElementInfo_${tabId}`
+    const dsKey = `designSystem_${tabId}`
+    const a11yKey = `a11yReport_${tabId}`
+
+    chrome.runtime.sendMessage({ type: 'GET_TAB_STATE', tabId }, (response) => {
+      if (chrome.runtime.lastError) return
+      const enabled = Boolean(response?.success && response.data?.enabled)
+      setIsExtensionEnabled(enabled)
+      if (!enabled) {
+        setElementInfo(null)
+        setDesignReport(null)
+        setA11yReport(null)
+        setShowA11yPins(false)
+        setLiveEdits({})
+        return
+      }
+
+      chrome.storage.local.get([storageKey, dsKey, a11yKey], (result) => {
+        const elementData = result[storageKey]
+        if (elementData && typeof elementData === 'object' && 'selector' in elementData) {
+          setElementInfo(elementData as SelectedElementInfo)
+        } else {
+          chrome.tabs.sendMessage(tabId, { type: 'GET_HTML_ELEMENT_INFO' }).catch(() => {})
+        }
+
+        const dsData = result[dsKey]
+        if (dsData && typeof dsData === 'object' && 'colors' in dsData) {
+          setDesignReport(dsData as DesignSystemReport)
+        } else {
+          setDesignReport(null)
+        }
+
+        const a11yData = result[a11yKey]
+        if (a11yData && typeof a11yData === 'object' && 'issues' in a11yData) {
+          setA11yReport(a11yData as A11yReport)
+        } else {
+          setA11yReport(null)
+        }
+      })
+    })
+  }, [])
+
+  const handleViewChange = useCallback(
+    (nextView: SidePanelView) => {
+      setActiveView(nextView)
+      if (nextView === 'design-system' && isExtensionEnabled && !designReport && !isScanningDesign) {
+        triggerDesignSystemScan()
+      }
+      if (nextView === 'a11y' && isExtensionEnabled && !a11yReport && !isScanningA11y) {
+        triggerA11yScan()
+      }
+    },
+    [
+      isExtensionEnabled,
+      designReport,
+      isScanningDesign,
+      triggerDesignSystemScan,
+      a11yReport,
+      isScanningA11y,
+      triggerA11yScan,
+    ]
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light')
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    chrome.storage.local.get(['theme', 'locale', COLOR_HISTORY_KEY], (result) => {
+      if (result.theme === 'light' || result.theme === 'dark' || result.theme === 'system') {
+        setThemeMode(result.theme)
+      }
+      if (result.locale === 'en' || result.locale === 'zh') {
+        setLocale(result.locale)
+      }
+      if (Array.isArray(result[COLOR_HISTORY_KEY])) {
+        setPickedHistory(result[COLOR_HISTORY_KEY] as PickedColorEntry[])
+      }
+    })
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]?.id) syncTabState(tabs[0].id)
+    })
+
+    const handleTabActivated = ({ tabId }: { tabId: number }) => {
+      if (tabId !== currentTabIdRef.current) {
+        setLiveEdits({})
+        syncTabState(tabId)
       }
     }
 
-    chrome.tabs.onActivated.addListener(handleTabActivated)
-
-    // 监听 storage 变化
     const handleStorageChange = (
       changes: { [key: string]: chrome.storage.StorageChange },
       namespace: string
@@ -123,76 +215,94 @@ export function App() {
       if (namespace !== 'local') return
 
       if (changes.theme) {
-        const newTheme = changes.theme.newValue
-        if (newTheme === 'light' || newTheme === 'dark') {
-          setTheme(newTheme)
+        const next = changes.theme.newValue
+        if (next === 'light' || next === 'dark' || next === 'system') {
+          setThemeMode(next)
         }
       }
 
       if (changes.locale) {
-        const newLocale = changes.locale.newValue
-        if (newLocale === 'en' || newLocale === 'zh') {
-          setLocale(newLocale)
+        const next = changes.locale.newValue
+        if (next === 'en' || next === 'zh') setLocale(next)
+      }
+
+      if (changes[COLOR_HISTORY_KEY]) {
+        const next = changes[COLOR_HISTORY_KEY].newValue
+        setPickedHistory(Array.isArray(next) ? (next as PickedColorEntry[]) : [])
+      }
+
+      const tabId = currentTabIdRef.current
+      if (!tabId) return
+
+      const enabledKey = `tabEnabled_${tabId}`
+      if (changes[enabledKey]) {
+        const enabled = Boolean(changes[enabledKey].newValue)
+        setIsExtensionEnabled(enabled)
+        if (!enabled) {
+          setElementInfo(null)
+          setDesignReport(null)
+          setA11yReport(null)
+          setShowA11yPins(false)
+          setLiveEdits({})
+          return
+        }
+        chrome.tabs.sendMessage(tabId, { type: 'GET_HTML_ELEMENT_INFO' }).catch(() => {})
+      }
+
+      const elementKey = `selectedElementInfo_${tabId}`
+      if (changes[elementKey]) {
+        const newValue = changes[elementKey].newValue
+        if (newValue && typeof newValue === 'object' && 'selector' in newValue) {
+          setElementInfo((prev) => {
+            const nextInfo = newValue as SelectedElementInfo
+            if (prev?.selector !== nextInfo.selector) setLiveEdits({})
+            return nextInfo
+          })
+        } else {
+          setElementInfo(null)
+          setLiveEdits({})
         }
       }
 
-      // 检查当前 tab 的 selectedElementInfo 变化
-      const tabId = currentTabIdRef.current
-      if (tabId) {
-        const storageKey = `selectedElementInfo_${tabId}`
-        if (changes[storageKey]) {
-          const newValue = changes[storageKey].newValue
-          if (newValue && typeof newValue === 'object' && 'selector' in newValue) {
-            setElementInfo(newValue as SelectedElementInfo)
-          } else {
-            // 选中被清除，请求默认 html 信息
-            requestDefaultHtmlInfo()
-          }
+      const dsKey = `designSystem_${tabId}`
+      if (changes[dsKey]) {
+        const next = changes[dsKey].newValue
+        if (next && typeof next === 'object' && 'colors' in next) {
+          setDesignReport(next as DesignSystemReport)
+        }
+      }
+
+      const a11yKey = `a11yReport_${tabId}`
+      if (changes[a11yKey]) {
+        const next = changes[a11yKey].newValue
+        if (next && typeof next === 'object' && 'issues' in next) {
+          setA11yReport(next as A11yReport)
         }
       }
     }
 
+    chrome.tabs.onActivated.addListener(handleTabActivated)
     chrome.storage.onChanged.addListener(handleStorageChange)
     return () => {
-      chrome.storage.onChanged.removeListener(handleStorageChange)
       chrome.tabs.onActivated.removeListener(handleTabActivated)
+      chrome.storage.onChanged.removeListener(handleStorageChange)
     }
-  }, [requestDefaultHtmlInfo])
+  }, [syncTabState])
 
-  // 应用主题
   useEffect(() => {
     document.documentElement.classList.remove('light', 'dark')
-    document.documentElement.classList.add(theme)
-  }, [theme])
+    document.documentElement.classList.add(resolvedTheme)
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
+  }, [resolvedTheme, locale])
 
-  // 切换区域展开状态
   const toggleSection = (sectionId: string) => {
     setExpandedSections((prev) =>
-      prev.includes(sectionId)
-        ? prev.filter((id) => id !== sectionId)
-        : [...prev, sectionId]
+      prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : [...prev, sectionId]
     )
   }
 
-  // 发送消息到 content script 选择父/子元素
-  const handleSelectParent = useCallback(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'SELECT_PARENT' }).catch(() => {
-          // Content script not loaded or tab is on restricted page
-        })
-      }
-    })
-  }, [])
-
-  const handleSelectChild = useCallback(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'SELECT_CHILD' }).catch(() => {
-          // Content script not loaded or tab is on restricted page
-        })
-      }
-    })
+  const handleClearColorHistory = useCallback(() => {
+    chrome.runtime.sendMessage({ type: 'CLEAR_COLOR_HISTORY' }).catch(() => {})
   }, [])
 
   const canSelectParent = !!(elementInfo?.ancestors && elementInfo.ancestors.length > 0)
@@ -200,77 +310,25 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* 头部 */}
-      <PanelHeader elementInfo={elementInfo} t={t.sidepanel} />
+      <PanelHeader
+        activeView={activeView}
+        onViewChange={handleViewChange}
+        elementInfo={isExtensionEnabled ? elementInfo : null}
+        liveEdits={liveEdits}
+        locale={locale}
+        theme={resolvedTheme}
+        t={t.sidepanel}
+        tQuick={t.quickCard}
+      />
 
-      {/* 滚动内容区 */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        {elementInfo ? (
-          <>
-            <DocumentTree
-              title={t.sidepanel.documentTree}
-              selector={elementInfo.selector}
-              ancestors={elementInfo.ancestors}
-              children={elementInfo.children}
-              expanded={expandedSections.includes('document')}
-              onToggle={() => toggleSection('document')}
-              onSelectParent={handleSelectParent}
-              onSelectChild={handleSelectChild}
-              canSelectParent={canSelectParent}
-              canSelectChild={canSelectChild}
-              t={t.toolbar}
-            />
-            <BoxModel
-              title={t.sidepanel.boxModel}
-              info={elementInfo.boxModel}
-              expanded={expandedSections.includes('box-model')}
-              onToggle={() => toggleSection('box-model')}
-            />
-            <CSSProperties
-              title={t.sidepanel.cssProperties}
-              styles={elementInfo.computedStyles}
-              expanded={expandedSections.includes('css')}
-              onToggle={() => toggleSection('css')}
-              t={t.sidepanel}
-            />
-            <TextContent
-              title={t.sidepanel.textContent}
-              text={elementInfo.textContent}
-              expanded={expandedSections.includes('text-content')}
-              onToggle={() => toggleSection('text-content')}
-              t={t.sidepanel}
-            />
-            <ColorsList
-              title={t.sidepanel.colors}
-              colors={elementInfo.colors}
-              colorFormat={colorFormat}
-              onFormatChange={setColorFormat}
-              expanded={expandedSections.includes('colors')}
-              onToggle={() => toggleSection('colors')}
-              t={t.sidepanel}
-            />
-            <TypographyList
-              title={t.sidepanel.typography}
-              typography={elementInfo.typography}
-              expanded={expandedSections.includes('typography')}
-              onToggle={() => toggleSection('typography')}
-              t={t.sidepanel}
-            />
-            <AssetsList
-              title={t.sidepanel.assets}
-              assets={elementInfo.assets}
-              expanded={expandedSections.includes('assets')}
-              onToggle={() => toggleSection('assets')}
-              t={t.sidepanel}
-            />
-          </>
-        ) : (
+        {!isExtensionEnabled ? (
           <div className="flex items-center justify-center h-full p-8 min-h-[300px]">
             <div className="text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-muted flex items-center justify-center">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-muted border border-border flex items-center justify-center">
                 <svg
-                  width="32"
-                  height="32"
+                  width="26"
+                  height="26"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -283,35 +341,136 @@ export function App() {
                   <path d="m13 13 6 6" />
                 </svg>
               </div>
-              {isExtensionEnabled ? (
-                <>
-                  <p className="text-muted-foreground text-sm">
-                    {t.sidepanel.noElementSelected}
-                  </p>
-                  <p className="text-muted-foreground/60 text-xs mt-2">
-                    {t.sidepanel.useInspector}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-sm">
-                    {t.sidepanel.extensionNotEnabled}
-                  </p>
-                  <p className="text-muted-foreground/60 text-xs mt-2">
-                    {t.sidepanel.clickToEnable}
-                  </p>
-                </>
-              )}
+              <p className="text-foreground text-sm font-medium">{t.sidepanel.extensionNotEnabled}</p>
+              <p className="text-muted-foreground text-xs mt-1.5">{t.sidepanel.clickToEnable}</p>
+            </div>
+          </div>
+        ) : activeView === 'design-system' ? (
+          <DesignSystemView
+            report={designReport}
+            isScanning={isScanningDesign}
+            locale={locale}
+            colorFormat={colorFormat}
+            onColorFormatChange={setColorFormat}
+            onRescan={triggerDesignSystemScan}
+            onLocateSelector={(selector) =>
+              sendToActiveTab({ type: 'LOCATE_ELEMENT', selector })
+            }
+            t={t.designSystem}
+            tSidepanel={t.sidepanel}
+          />
+        ) : activeView === 'a11y' ? (
+          <A11yView
+            report={a11yReport}
+            isScanning={isScanningA11y}
+            showPins={showA11yPins}
+            locale={locale}
+            onRescan={triggerA11yScan}
+            onTogglePins={handleToggleA11yPins}
+            onLocateSelector={(selector) =>
+              sendToActiveTab({ type: 'LOCATE_ELEMENT', selector })
+            }
+            t={t.a11y}
+            tSidepanel={t.sidepanel}
+          />
+        ) : elementInfo ? (
+          <>
+            <DocumentTree
+              title={t.sidepanel.documentTree}
+              tagName={elementInfo.tagName}
+              id={elementInfo.id}
+              className={elementInfo.className}
+              ancestors={elementInfo.ancestors}
+              children={elementInfo.children}
+              expanded={expandedSections.includes('document')}
+              onToggle={() => toggleSection('document')}
+              onSelectParent={() => sendToActiveTab({ type: 'SELECT_PARENT' })}
+              onSelectChild={() => sendToActiveTab({ type: 'SELECT_CHILD' })}
+              onSelectAncestor={(ancestorOffset) =>
+                sendToActiveTab({ type: 'SELECT_ANCESTOR', ancestorOffset })
+              }
+              onSelectChildAt={(childIndex) =>
+                sendToActiveTab({ type: 'SELECT_CHILD_AT', childIndex })
+              }
+              canSelectParent={canSelectParent}
+              canSelectChild={canSelectChild}
+              t={t.toolbar}
+            />
+            <BoxModel
+              title={t.sidepanel.boxModel}
+              info={elementInfo.boxModel}
+              expanded={expandedSections.includes('box-model')}
+              onToggle={() => toggleSection('box-model')}
+              labels={t.boxModel}
+            />
+            <CSSProperties
+              key={elementInfo.selector}
+              title={t.sidepanel.cssProperties}
+              styles={elementInfo.computedStyles}
+              tailwindClasses={elementInfo.tailwindClasses}
+              expanded={expandedSections.includes('css')}
+              onToggle={() => toggleSection('css')}
+              onApplyInlineStyle={(property, value) => {
+                setLiveEdits((prev) => ({ ...prev, [property]: value }))
+                sendToActiveTab({ type: 'APPLY_INLINE_STYLE', property, value })
+              }}
+              onResetInlineStyles={() => {
+                setLiveEdits({})
+                sendToActiveTab({ type: 'RESET_INLINE_STYLES' })
+              }}
+              t={t.sidepanel}
+            />
+            <TextContent
+              title={t.sidepanel.textContent}
+              text={elementInfo.textContent}
+              expanded={expandedSections.includes('text-content')}
+              onToggle={() => toggleSection('text-content')}
+              t={t.sidepanel}
+            />
+            <ColorsList
+              title={t.sidepanel.colors}
+              colors={elementInfo.colors}
+              contrast={elementInfo.contrast}
+              pickedHistory={pickedHistory}
+              colorFormat={colorFormat}
+              onFormatChange={setColorFormat}
+              onClearHistory={handleClearColorHistory}
+              expanded={expandedSections.includes('colors')}
+              onToggle={() => toggleSection('colors')}
+              t={t.sidepanel}
+            />
+            <TypographyList
+              title={t.sidepanel.typography}
+              typography={elementInfo.typography}
+              expanded={expandedSections.includes('typography')}
+              onToggle={() => toggleSection('typography')}
+              t={t.sidepanel}
+            />
+            <AssetsList
+              key={`${elementInfo.selector}-${elementInfo.assets?.length ?? 0}`}
+              title={t.sidepanel.assets}
+              assets={elementInfo.assets}
+              expanded={expandedSections.includes('assets')}
+              onToggle={() => toggleSection('assets')}
+              t={t.sidepanel}
+            />
+          </>
+        ) : (
+          <div className="flex items-center justify-center h-full p-8 min-h-[300px]">
+            <div className="text-center">
+              <p className="text-foreground text-sm font-medium">
+                {t.sidepanel.noElementSelected}
+              </p>
+              <p className="text-muted-foreground text-xs mt-1.5">{t.sidepanel.useInspector}</p>
             </div>
           </div>
         )}
       </div>
 
-      {/* 底部快捷键提示 */}
-      <div className="px-4 py-2 border-t border-border text-xs text-muted-foreground">
-        <div className="flex items-center justify-between">
-          <span>{t.sidepanel.shortcuts}</span>
-          <span>{getExtensionVersion()}</span>
+      <div className="px-3.5 py-2 border-t border-border text-[11px] text-muted-foreground bg-background">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono">{t.sidepanel.shortcuts}</span>
+          <span className="font-mono shrink-0">{getExtensionVersion()}</span>
         </div>
       </div>
     </div>

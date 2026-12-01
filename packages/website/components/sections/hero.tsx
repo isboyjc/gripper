@@ -1,140 +1,177 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Github } from "lucide-react";
+import { Github, ArrowRight, ShieldCheck, Layers, Zap, Code2 } from "lucide-react";
 import { motion } from "framer-motion";
-import { Logo } from "@/components/logo";
 import { EdgeIcon } from "@/components/icons/EdgeIcon";
 import { ChromeIcon } from "@/components/icons/ChromeIcon";
 import { FirefoxIcon } from "@/components/icons/FirefoxIcon";
 import { useBrowser } from "@/hooks/useBrowser";
+import { InteractivePlayground } from "./interactive-playground";
+
+export const STORE_URLS = {
+  chrome:
+    "https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb",
+  edge: "https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn",
+  firefox:
+    "https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers",
+} as const;
 
 type BrowserButton = {
-  id: 'chrome' | 'edge' | 'firefox';
+  id: "chrome" | "edge" | "firefox";
   href: string;
   label: string;
+  shortName: string;
   icon: React.ReactNode;
-  comingSoon?: boolean;
 };
 
 export function Hero() {
   const t = useTranslations("hero");
   const browser = useBrowser();
 
-  // 定义所有浏览器按钮
   const browserButtons: BrowserButton[] = [
     {
-      id: 'chrome',
-      href: 'https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb',
+      id: "chrome",
+      href: STORE_URLS.chrome,
       label: t("downloadChrome"),
-      icon: <ChromeIcon size={20} className="h-5 w-5" />,
+      shortName: "Chrome",
+      icon: <ChromeIcon size={18} className="h-[18px] w-[18px]" />,
     },
     {
-      id: 'edge',
-      href: 'https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn',
+      id: "edge",
+      href: STORE_URLS.edge,
       label: t("downloadEdge"),
-      icon: <EdgeIcon size={20} className="h-5 w-5" />,
+      shortName: "Edge",
+      icon: <EdgeIcon size={18} className="h-[18px] w-[18px]" />,
     },
     {
-      id: 'firefox',
-      href: 'https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers',
+      id: "firefox",
+      href: STORE_URLS.firefox,
       label: t("downloadFirefox"),
-      icon: <FirefoxIcon size={20} className="h-5 w-5" />,
+      shortName: "Firefox",
+      icon: <FirefoxIcon size={18} className="h-[18px] w-[18px]" />,
     },
   ];
 
-  // 根据当前浏览器排序：匹配的浏览器放在第一位，默认 Chrome 在第一位
   const sortedButtons = [...browserButtons].sort((a, b) => {
-    const currentBrowser = browser === 'other' ? 'chrome' : browser;
-    
-    // 当前浏览器排在第一位
+    const currentBrowser = browser === "other" ? "chrome" : browser;
     if (a.id === currentBrowser) return -1;
     if (b.id === currentBrowser) return 1;
-    
-    // 其他按钮保持原顺序：Chrome -> Edge -> Firefox
     const order: Record<string, number> = { chrome: 0, edge: 1, firefox: 2 };
-    return (order[a.id] || 999) - (order[b.id] || 999);
+    return (order[a.id] ?? 999) - (order[b.id] ?? 999);
   });
 
-  // 分离主要按钮（第一排）和其他按钮（第二排）
   const primaryButton = sortedButtons[0];
   const otherButtons = sortedButtons.slice(1);
 
+  const trustItems = [
+    { icon: Zap, label: t("trust.zeroFootprint") },
+    { icon: Layers, label: t("trust.shadowDom") },
+    { icon: ShieldCheck, label: t("trust.local") },
+    { icon: Code2, label: t("trust.openSource") },
+  ];
+
   return (
-    <section className="relative overflow-hidden pt-32 pb-20">
-      <div className="container mx-auto px-4">
+    <section className="relative overflow-hidden pt-28 pb-20 sm:pt-36 sm:pb-28">
+      {/* Precision Blueprint Grid Background with Radial Fade */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-blueprint-grid [mask-image:radial-gradient(ellipse_75%_60%_at_50%_15%,#000_40%,transparent_100%)]"
+        aria-hidden="true"
+      />
+
+      {/* Subtle Ambient Accent Glows */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-16 -z-10 h-[360px] w-[680px] -translate-x-1/2 rounded-full bg-gradient-to-r from-inspect/15 via-grid-violet/10 to-redline/15 blur-3xl dark:from-inspect/20 dark:via-grid-violet/15 dark:to-redline/15"
+        aria-hidden="true"
+      />
+
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0.92, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto max-w-4xl text-center"
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="mx-auto max-w-3xl text-center"
         >
-          <div className="mb-8 inline-flex items-center justify-center">
-            <Logo size={64} />
+          {/* Release / Status Pill */}
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/80 bg-surface/80 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
+            <span className="font-mono text-[11px] text-foreground/90">
+              {t("badge")}
+            </span>
           </div>
 
-          <h1 className="mb-4 text-5xl font-bold tracking-tight sm:text-6xl md:text-7xl">
-            {t("title")}
+          {/* Main Display Heading */}
+          <h1 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.035em] text-foreground sm:text-5xl md:text-6xl">
+            <span className="block">{t("titleLine1")}</span>
+            <span className="mt-1 block bg-gradient-to-r from-foreground via-foreground/90 to-muted-foreground bg-clip-text text-transparent">
+              {t("titleLine2")}
+            </span>
           </h1>
 
-          <p className="mb-2 text-2xl font-semibold sm:text-3xl">
-            {t("subtitle")}
-          </p>
-
-          <p className="mx-auto mb-12 max-w-2xl text-lg text-muted-foreground">
+          {/* Subtitle */}
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             {t("description")}
           </p>
 
-          {/* 第一排：主要浏览器按钮（当前浏览器） */}
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          {/* Primary CTA Row */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href={primaryButton.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              className="group inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-black/10 transition-all duration-200 hover:opacity-92 dark:shadow-black/40"
             >
               {primaryButton.icon}
-              {primaryButton.label}
-              {primaryButton.comingSoon && (
-                <span className="ml-2 rounded bg-white/20 px-2 py-0.5 text-xs">
-                  {t("comingSoon")}
-                </span>
-              )}
+              <span>{primaryButton.label}</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </a>
 
             <a
               href="https://github.com/isboyjc/gripper"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-12 items-center gap-2 rounded-lg border border-border bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
+              className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-border-strong/80 bg-surface/80 px-5 text-sm font-semibold text-foreground backdrop-blur-sm transition-colors duration-200 hover:bg-accent"
             >
-              <Github className="h-5 w-5" />
-              {t("viewOnGitHub")}
+              <Github className="h-4 w-4" />
+              <span>{t("viewOnGitHub")}</span>
             </a>
           </div>
 
-          {/* 第二排：其他浏览器按钮（一个一行，无边框） */}
-          {otherButtons.length > 0 && (
-            <div className="mt-6 flex flex-col items-center justify-center gap-2">
-              {otherButtons.map((button) => (
-                <a
-                  key={button.id}
-                  href={button.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-10 items-center gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {button.icon}
-                  {button.label}
-                  {button.comingSoon && (
-                    <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      {t("comingSoon")}
-                    </span>
-                  )}
-                </a>
-              ))}
-            </div>
-          )}
+          {/* Secondary Browsers Inline Row */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+            <span>{t("alsoAvailable")}:</span>
+            {otherButtons.map((button) => (
+              <a
+                key={button.id}
+                href={button.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border/70 bg-surface/60 px-2.5 py-1 font-medium text-foreground/85 transition-colors hover:border-border-strong hover:bg-accent hover:text-foreground"
+              >
+                {button.icon}
+                <span>{button.shortName}</span>
+              </a>
+            ))}
+          </div>
+
+          {/* Trust & Architecture Strip */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-t border-border/60 pt-6 text-xs text-muted-foreground">
+            {trustItems.map(({ icon: Icon, label }) => (
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <Icon className="h-3.5 w-3.5 text-emerald" />
+                <span>{label}</span>
+              </span>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Showstopper Interactive Live Gripper Playground */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.12, ease: "easeOut" }}
+        >
+          <InteractivePlayground />
         </motion.div>
       </div>
     </section>

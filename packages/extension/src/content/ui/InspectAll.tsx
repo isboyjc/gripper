@@ -42,6 +42,8 @@ const COLORS = {
   parentChildText: '#16a34a',
 }
 
+const IGNORE_TAGS = new Set(['script', 'style', 'meta', 'link', 'title', 'head', 'noscript', 'br'])
+
 function isOverlapping(a: LabelPosition, b: LabelPosition, padding = 2): boolean {
   return !(
     a.x + a.width + padding < b.x ||
@@ -51,18 +53,15 @@ function isOverlapping(a: LabelPosition, b: LabelPosition, padding = 2): boolean
   )
 }
 
-/**
- * 计算间隙（兄弟元素和父子元素）
- */
 function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]): GapInfo[] {
   const gaps: GapInfo[] = []
   const processed = new Set<string>()
 
-  // 兄弟元素间隙 - 垂直
   const byTop = [...elements].sort((a, b) => a.rect.top - b.rect.top)
   for (let i = 0; i < byTop.length; i++) {
     for (let j = i + 1; j < byTop.length && j < i + 3; j++) {
-      const a = byTop[i], b = byTop[j]
+      const a = byTop[i]
+      const b = byTop[j]
       const hOverlap = Math.max(0, Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left))
       if (hOverlap < 15) continue
       const gap = b.rect.top - a.rect.bottom
@@ -72,7 +71,7 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
           processed.add(key)
           const midX = Math.max(a.rect.left, b.rect.left) + hOverlap / 2
           const labelPos: LabelPosition = { x: midX - 10, y: a.rect.bottom + gap / 2 - 6, width: 20, height: 12 }
-          if (!usedPositions.some(p => isOverlapping(p, labelPos))) {
+          if (!usedPositions.some((p) => isOverlapping(p, labelPos))) {
             usedPositions.push(labelPos)
             gaps.push({ x1: midX, y1: a.rect.bottom, x2: midX, y2: b.rect.top, value: Math.round(gap), orientation: 'v', type: 'sibling' })
           }
@@ -82,11 +81,11 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
     }
   }
 
-  // 兄弟元素间隙 - 水平
   const byLeft = [...elements].sort((a, b) => a.rect.left - b.rect.left)
   for (let i = 0; i < byLeft.length; i++) {
     for (let j = i + 1; j < byLeft.length && j < i + 3; j++) {
-      const a = byLeft[i], b = byLeft[j]
+      const a = byLeft[i]
+      const b = byLeft[j]
       const vOverlap = Math.max(0, Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top))
       if (vOverlap < 15) continue
       const gap = b.rect.left - a.rect.right
@@ -96,7 +95,7 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
           processed.add(key)
           const midY = Math.max(a.rect.top, b.rect.top) + vOverlap / 2
           const labelPos: LabelPosition = { x: a.rect.right + gap / 2 - 10, y: midY - 6, width: 20, height: 12 }
-          if (!usedPositions.some(p => isOverlapping(p, labelPos))) {
+          if (!usedPositions.some((p) => isOverlapping(p, labelPos))) {
             usedPositions.push(labelPos)
             gaps.push({ x1: a.rect.right, y1: midY, x2: b.rect.left, y2: midY, value: Math.round(gap), orientation: 'h', type: 'sibling' })
           }
@@ -106,13 +105,11 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
     }
   }
 
-  // 父子元素间隙（padding）
-  elements.forEach(parent => {
-    const children = elements.filter(c => c.parentId === parent.id)
+  elements.forEach((parent) => {
+    const children = elements.filter((c) => c.parentId === parent.id)
     if (children.length === 0) return
 
-    children.forEach(child => {
-      // 上边距（父到子顶部）
+    children.forEach((child) => {
       const topGap = child.rect.top - parent.rect.top
       if (topGap > 4 && topGap < 60) {
         const key = `pc-top-${parent.id}-${child.id}`
@@ -120,14 +117,13 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
           processed.add(key)
           const midX = child.rect.left + child.rect.width / 2
           const labelPos: LabelPosition = { x: midX - 10, y: parent.rect.top + topGap / 2 - 6, width: 20, height: 12 }
-          if (!usedPositions.some(p => isOverlapping(p, labelPos))) {
+          if (!usedPositions.some((p) => isOverlapping(p, labelPos))) {
             usedPositions.push(labelPos)
             gaps.push({ x1: midX, y1: parent.rect.top, x2: midX, y2: child.rect.top, value: Math.round(topGap), orientation: 'v', type: 'parent-child' })
           }
         }
       }
 
-      // 左边距
       const leftGap = child.rect.left - parent.rect.left
       if (leftGap > 4 && leftGap < 60) {
         const key = `pc-left-${parent.id}-${child.id}`
@@ -135,7 +131,7 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
           processed.add(key)
           const midY = child.rect.top + child.rect.height / 2
           const labelPos: LabelPosition = { x: parent.rect.left + leftGap / 2 - 10, y: midY - 6, width: 20, height: 12 }
-          if (!usedPositions.some(p => isOverlapping(p, labelPos))) {
+          if (!usedPositions.some((p) => isOverlapping(p, labelPos))) {
             usedPositions.push(labelPos)
             gaps.push({ x1: parent.rect.left, y1: midY, x2: child.rect.left, y2: midY, value: Math.round(leftGap), orientation: 'h', type: 'parent-child' })
           }
@@ -148,71 +144,57 @@ function calculateGaps(elements: ElementInfo[], usedPositions: LabelPosition[]):
 }
 
 /**
- * 全量审查组件 - 支持动态元素
+ * 全量审查组件（视口裁剪 + rAF 优化，避免大型页面掉帧）
  */
 export function InspectAll({ isActive }: InspectAllProps) {
   const [elements, setElements] = useState<ElementInfo[]>([])
-  const observerRef = useRef<MutationObserver | null>(null)
   const updateTimeoutRef = useRef<number | null>(null)
 
   const collectElements = useCallback(() => {
-    if (!isActive) {
-      setElements([])
-      return
-    }
-
     const allElements: ElementInfo[] = []
     const elementMap = new Map<Element, number>()
     let idCounter = 0
 
-    // 扩展选择器，包含更多元素类型，确保覆盖所有可见元素
-    const selector = '*'
-    const nodeList = document.querySelectorAll(selector)
+    const vh = window.innerHeight
+    const vw = window.innerWidth
+    const nodeList = document.querySelectorAll('*')
 
-    nodeList.forEach((el) => {
-      // 跳过插件自身元素
-      if (el.closest('#gripper-root')) return
-      if (el.closest('#gripper-responsive-wrapper')) return
+    for (const el of nodeList) {
+      if (allElements.length >= 200) break
+      if (el.id === 'gripper-root' || el.closest('#gripper-root')) continue
 
-      // 跳过 script, style, meta 等不可见标签
       const tagName = el.tagName.toLowerCase()
-      if (['script', 'style', 'meta', 'link', 'title', 'head', 'noscript', 'br'].includes(tagName)) return
-
-      // 检查元素是否有 hidden 属性
-      if (el.hasAttribute('hidden')) return
+      if (IGNORE_TAGS.has(tagName) || el.hasAttribute('hidden')) continue
 
       const rect = el.getBoundingClientRect()
-      // 放宽尺寸限制，捕获更小的元素
-      if (rect.width < 10 || rect.height < 10) return
-      // 不限制视口范围，捕获所有页面元素（包括视口外的）
-      // if (rect.top > window.innerHeight + 100 || rect.bottom < -100) return
-      // if (rect.left > window.innerWidth + 100 || rect.right < -100) return
+      if (rect.width < 12 || rect.height < 12) continue
+      // 视口裁剪：仅分析当前视口附近元素，极大减少大型页面重排开销
+      if (rect.bottom < -80 || rect.top > vh + 80 || rect.right < -80 || rect.left > vw + 80) {
+        continue
+      }
 
       const style = window.getComputedStyle(el)
-      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.1) return
-
-      // 检查祖先元素是否有 hidden 属性
-      if (el.closest('[hidden]')) return
+      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.1) {
+        continue
+      }
 
       const id = idCounter++
       elementMap.set(el, id)
-
       const className = typeof el.className === 'string' ? el.className.split(' ')[0] || '' : ''
 
       allElements.push({
         id,
         element: el,
         rect,
-        tagName: el.tagName.toLowerCase(),
+        tagName,
         className,
         width: Math.round(rect.width),
         height: Math.round(rect.height),
         parentId: null,
       })
-    })
+    }
 
-    // 建立父子关系
-    allElements.forEach(info => {
+    allElements.forEach((info) => {
       let parent = info.element.parentElement
       while (parent && parent !== document.body) {
         if (elementMap.has(parent)) {
@@ -223,40 +205,21 @@ export function InspectAll({ isActive }: InspectAllProps) {
       }
     })
 
-    // 增加元素数量限制，确保能显示更多元素
-    setElements(allElements.slice(0, 200))
-  }, [isActive])
+    setElements(allElements)
+  }, [])
 
-  // 初始收集和滚动/resize 监听
-  useEffect(() => {
-    collectElements()
-    
-    const debouncedUpdate = () => {
-      if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current)
-      updateTimeoutRef.current = window.setTimeout(() => {
-        if (isActive) collectElements()
-      }, 100)
-    }
-    
-    window.addEventListener('scroll', debouncedUpdate, true)
-    window.addEventListener('resize', debouncedUpdate)
-    
-    return () => {
-      window.removeEventListener('scroll', debouncedUpdate, true)
-      window.removeEventListener('resize', debouncedUpdate)
-      if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current)
-    }
-  }, [isActive, collectElements])
-
-  // MutationObserver 监听动态元素
   useEffect(() => {
     if (!isActive) return
+    const raf = window.requestAnimationFrame(() => collectElements())
+
+    const debouncedUpdate = () => {
+      if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current)
+      updateTimeoutRef.current = window.setTimeout(collectElements, 120)
+    }
 
     const observer = new MutationObserver(() => {
       if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current)
-      updateTimeoutRef.current = window.setTimeout(() => {
-        collectElements()
-      }, 300)
+      updateTimeoutRef.current = window.setTimeout(collectElements, 300)
     })
 
     observer.observe(document.body, {
@@ -266,46 +229,43 @@ export function InspectAll({ isActive }: InspectAllProps) {
       attributeFilter: ['class', 'style'],
     })
 
-    observerRef.current = observer
+    window.addEventListener('scroll', debouncedUpdate, true)
+    window.addEventListener('resize', debouncedUpdate)
 
     return () => {
+      window.cancelAnimationFrame(raf)
       observer.disconnect()
-      observerRef.current = null
+      window.removeEventListener('scroll', debouncedUpdate, true)
+      window.removeEventListener('resize', debouncedUpdate)
+      if (updateTimeoutRef.current) clearTimeout(updateTimeoutRef.current)
     }
   }, [isActive, collectElements])
 
-  // 计算标签和间隙
   const { elementLabels, gaps } = useMemo(() => {
     const usedPositions: LabelPosition[] = []
     const elementLabels: Array<{ info: ElementInfo; pos: LabelPosition }> = []
 
     elements.forEach((info) => {
-      const labelWidth = Math.min((info.tagName.length + (info.className ? info.className.length : 0)) * 5.5 + 45, 130)
-      const labelHeight = 14
-      
+      const labelWidth = Math.min((info.tagName.length + info.className.length) * 5.5 + 45, 130)
       const pos: LabelPosition = {
         x: info.rect.left + 2,
         y: info.rect.top + 2,
         width: labelWidth,
-        height: labelHeight,
+        height: 14,
       }
-      
-      if (!usedPositions.some(p => isOverlapping(p, pos))) {
+      if (!usedPositions.some((p) => isOverlapping(p, pos))) {
         usedPositions.push(pos)
         elementLabels.push({ info, pos })
       }
     })
 
-    const gaps = calculateGaps(elements, usedPositions)
-    
-    return { elementLabels, gaps }
+    return { elementLabels, gaps: calculateGaps(elements, usedPositions) }
   }, [elements])
 
   if (!isActive || elements.length === 0) return null
 
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 2147483640 }}>
-      {/* 元素边框 */}
       {elements.map((info) => (
         <div
           key={`border-${info.id}`}
@@ -321,8 +281,7 @@ export function InspectAll({ isActive }: InspectAllProps) {
           }}
         />
       ))}
-      
-      {/* 元素标签 */}
+
       {elementLabels.map(({ info, pos }) => (
         <div
           key={`label-${info.id}`}
@@ -348,8 +307,7 @@ export function InspectAll({ isActive }: InspectAllProps) {
           {info.tagName} {info.width}×{info.height}
         </div>
       ))}
-      
-      {/* 间隙标注 */}
+
       {gaps.map((gap, i) => {
         const isH = gap.orientation === 'h'
         const midX = isH ? (gap.x1 + gap.x2) / 2 : gap.x1
@@ -357,10 +315,9 @@ export function InspectAll({ isActive }: InspectAllProps) {
         const isParentChild = gap.type === 'parent-child'
         const lineColor = isParentChild ? COLORS.parentChildLine : COLORS.gapLine
         const textColor = isParentChild ? COLORS.parentChildText : COLORS.gapText
-        
+
         return (
           <div key={`gap-${i}`}>
-            {/* 虚线 */}
             <div
               style={{
                 position: 'fixed',
@@ -374,21 +331,6 @@ export function InspectAll({ isActive }: InspectAllProps) {
                 zIndex: 2147483641,
               }}
             />
-            
-            {/* 端点 */}
-            {isH ? (
-              <>
-                <div style={{ position: 'fixed', top: gap.y1 - 2, left: gap.x1, width: 1, height: 5, backgroundColor: lineColor, pointerEvents: 'none', zIndex: 2147483641 }} />
-                <div style={{ position: 'fixed', top: gap.y2 - 2, left: gap.x2, width: 1, height: 5, backgroundColor: lineColor, pointerEvents: 'none', zIndex: 2147483641 }} />
-              </>
-            ) : (
-              <>
-                <div style={{ position: 'fixed', top: gap.y1, left: gap.x1 - 2, width: 5, height: 1, backgroundColor: lineColor, pointerEvents: 'none', zIndex: 2147483641 }} />
-                <div style={{ position: 'fixed', top: gap.y2, left: gap.x2 - 2, width: 5, height: 1, backgroundColor: lineColor, pointerEvents: 'none', zIndex: 2147483641 }} />
-              </>
-            )}
-            
-            {/* 数值 - 无阴影 */}
             <span
               style={{
                 position: 'fixed',
@@ -400,9 +342,9 @@ export function InspectAll({ isActive }: InspectAllProps) {
                 fontWeight: 600,
                 pointerEvents: 'none',
                 zIndex: 2147483642,
-                backgroundColor: 'rgba(255,255,255,0.8)',
+                backgroundColor: 'rgba(255,255,255,0.85)',
                 padding: '0 2px',
-                borderRadius: '1px',
+                borderRadius: '2px',
               }}
             >
               {gap.value}

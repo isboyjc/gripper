@@ -5,660 +5,288 @@ import { Eyedropper } from './ui/Eyedropper'
 import { InspectAll } from './ui/InspectAll'
 import { GridFlexVisualizer } from './ui/GridFlexVisualizer'
 import { ElementSearch } from './ui/ElementSearch'
+import { QuickInspectorCard } from './ui/QuickInspectorCard'
+import { BreadcrumbHud } from './ui/BreadcrumbHud'
+import { RegionCapture } from './ui/RegionCapture'
+import { DesignOverlay } from './ui/DesignOverlay'
+import { RulerGuides } from './ui/RulerGuides'
+import { A11yOverlay } from './ui/A11yOverlay'
+import { ShortcutsModal } from './ui/ShortcutsModal'
+import { Toast, type ToastPayload } from './ui/Toast'
 import { useToolbarStore, getActualTheme } from '@/stores/toolbarStore'
 import { useScreenshotStore } from '@/stores/screenshotStore'
 import { getMessages } from '@/i18n'
-import type { SelectedElementInfo, BoxModelInfo, ColorInfo, TypographyInfo, AssetInfo, DocumentNode } from '@/types'
+import { analyzeElement } from '@/lib/domAnalyzer'
+import { buildAIContextPrompt } from '@/lib/aiContext'
+import { scanPageDesignSystem } from '@/lib/designSystem'
+import { scanPageA11y } from '@/lib/a11yAuditor'
+import { captureFullPage } from '@/lib/fullPageCapture'
+import { copyTextToClipboard } from '@/lib/clipboard'
+import {
+  deepElementFromPoint,
+  getDeepEventTarget,
+  getLogicalChildren,
+  getLogicalParent,
+  queryAllDeep,
+} from '@/lib/shadowDom'
+import type { A11yIssue, AIPromptMode, PickedColorEntry, SelectedElementInfo } from '@/types'
 
 interface AppProps {
   shadowRoot: ShadowRoot
 }
 
-function getBoxModel(element: Element): BoxModelInfo {
-  const computed = window.getComputedStyle(element)
-  const rect = element.getBoundingClientRect()
-  const parsePx = (value: string): number => parseFloat(value.replace('px', '')) || 0
-  return {
-    margin: { top: parsePx(computed.marginTop), right: parsePx(computed.marginRight), bottom: parsePx(computed.marginBottom), left: parsePx(computed.marginLeft) },
-    border: { top: parsePx(computed.borderTopWidth), right: parsePx(computed.borderRightWidth), bottom: parsePx(computed.borderBottomWidth), left: parsePx(computed.borderLeftWidth) },
-    padding: { top: parsePx(computed.paddingTop), right: parsePx(computed.paddingRight), bottom: parsePx(computed.paddingBottom), left: parsePx(computed.paddingLeft) },
-    content: { width: Math.round(rect.width), height: Math.round(rect.height) },
-  }
-}
+const LOGO_SVG_PATH =
+  'M.975 7q0-2.5 1.763-4.262T7 .974V3Q5.35 3 4.175 4.175T3 7zM5.3 18.725Q3.025 16.45 3.025 13.25T5.3 7.775L7.05 6l.3.3q.725.725.725 1.762T7.35 9.826l-.35.35q-.3.3-.3.713t.3.712l.9.9q.65.65.65 1.575T7.9 15.65l1.075 1.075q1.1-1.1 1.1-2.637T8.95 11.425l-.55-.55q.65-.65.925-1.463T9.55 7.75l4.475-4.475q.3-.3.713-.3t.712.3t.3.712t-.3.713l-4.675 4.675l1.05 1.05l6.025-6q.3-.3.7-.3t.7.3t.3.7t-.3.7l-6 6.025l1.05 1.05l5.3-5.3q.3-.3.713-.3t.712.3t.3.713t-.3.712l-5.3 5.3l1.05 1.05l4.05-4.05q.3-.3.713-.3t.712.3t.3.713t-.3.712l-6 5.975Q13.975 21 10.775 21T5.3 18.725m11.7 4.3V21q1.65 0 2.825-1.175T21 17h2.025q0 2.5-1.763 4.263T17 23.025'
 
-function rgbToHex(rgb: string): string {
-  const match = rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
-  if (!match) return rgb
-  const r = parseInt(match[1], 10), g = parseInt(match[2], 10), b = parseInt(match[3], 10)
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase()}`
-}
+const WATERMARK_HEIGHT = 56
+const MAX_EXPORT_CANVAS_HEIGHT = 16000
 
-function rgbToHsl(rgb: string): string {
-  const match = rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
-  if (!match) return rgb
-  const r = parseInt(match[1], 10) / 255, g = parseInt(match[2], 10) / 255, b = parseInt(match[3], 10) / 255
-  const max = Math.max(r, g, b), min = Math.min(r, g, b)
-  let h = 0, s = 0
-  const l = (max + min) / 2
-  if (max !== min) {
-    const d = max - min
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-    switch (max) {
-      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break
-      case g: h = ((b - r) / d + 2) / 6; break
-      case b: h = ((r - g) / d + 4) / 6; break
-    }
-  }
-  return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`
-}
+function drawWatermarkBar(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  y0: number,
+  theme: 'light' | 'dark',
+  locale: 'en' | 'zh',
+  capturedByText: string,
+  includeTimestamp: boolean
+) {
+  const colors =
+    theme === 'dark'
+      ? {
+          start: '#18181b',
+          end: '#09090b',
+          border: '#27272a',
+          logo: '#ffffff',
+          brand: '#fafafa',
+          caption: '#a1a1aa',
+          time: '#71717a',
+        }
+      : {
+          start: '#fafafa',
+          end: '#f4f4f5',
+          border: '#e4e4e7',
+          logo: '#09090b',
+          brand: '#09090b',
+          caption: '#52525b',
+          time: '#71717a',
+        }
 
-function getColors(element: Element): ColorInfo[] {
-  const computed = window.getComputedStyle(element)
-  const colors: ColorInfo[] = []
-  const addColor = (value: string, property: string) => {
-    if (value && value !== 'rgba(0, 0, 0, 0)' && value !== 'transparent') {
-      colors.push({ hex: rgbToHex(value), rgb: value, hsl: rgbToHsl(value), property })
-    }
-  }
-  addColor(computed.color, 'color')
-  addColor(computed.backgroundColor, 'background-color')
-  addColor(computed.borderColor, 'border-color')
-  return colors
-}
+  const grad = ctx.createLinearGradient(0, y0, 0, y0 + WATERMARK_HEIGHT)
+  grad.addColorStop(0, colors.start)
+  grad.addColorStop(1, colors.end)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, y0, width, WATERMARK_HEIGHT)
 
-function getTypography(element: Element): TypographyInfo {
-  const computed = window.getComputedStyle(element)
-  return {
-    fontFamily: computed.fontFamily,
-    fontSize: computed.fontSize,
-    fontWeight: computed.fontWeight,
-    lineHeight: computed.lineHeight,
-    letterSpacing: computed.letterSpacing,
-    textAlign: computed.textAlign,
-  }
-}
+  ctx.strokeStyle = colors.border
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(0, y0)
+  ctx.lineTo(width, y0)
+  ctx.stroke()
 
-function generateSelector(element: Element): string {
-  const tag = element.tagName.toLowerCase()
-  if (element.id) return `#${element.id}`
-  let selector = tag
-  if (element.classList.length > 0) selector += `.${Array.from(element.classList).slice(0, 3).join('.')}`
-  return selector
-}
+  const logoSize = 22
+  const logoX = 18
+  const logoY = y0 + (WATERMARK_HEIGHT - logoSize) / 2
+  ctx.save()
+  ctx.translate(logoX, logoY)
+  ctx.scale(logoSize / 24, logoSize / 24)
+  ctx.fillStyle = colors.logo
+  ctx.fill(new Path2D(LOGO_SVG_PATH))
+  ctx.restore()
 
-function getDocumentNode(element: Element): DocumentNode {
-  return {
-    tagName: element.tagName.toLowerCase(),
-    id: element.id || undefined,
-    className: typeof element.className === 'string' ? element.className : undefined,
-  }
-}
+  const textX = logoX + logoSize + 10
+  const textY = y0 + WATERMARK_HEIGHT / 2
+  ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  ctx.fillStyle = colors.brand
+  ctx.textBaseline = 'middle'
+  ctx.fillText('Gripper', textX, textY - 7)
 
-function getAncestors(element: Element): DocumentNode[] {
-  const ancestors: DocumentNode[] = []
-  let parent = element.parentElement
-  while (parent && parent !== document.body && parent !== document.documentElement) {
-    ancestors.unshift(getDocumentNode(parent))
-    parent = parent.parentElement
-  }
-  return ancestors.slice(-3) // 只保留最近3个祖先
-}
+  ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  ctx.fillStyle = colors.caption
+  ctx.fillText(capturedByText, textX, textY + 9)
 
-function getChildNodes(element: Element): DocumentNode[] {
-  const children: DocumentNode[] = []
-  for (let i = 0; i < Math.min(element.children.length, 3); i++) {
-    children.push(getDocumentNode(element.children[i]))
-  }
-  return children
-}
-
-function getAllColors(element: Element): ColorInfo[] {
-  const colorMap = new Map<string, ColorInfo>()
-  
-  const collectColors = (el: Element) => {
-    const colors = getColors(el)
-    colors.forEach(c => {
-      const key = `${c.hex}-${c.property}`
-      if (!colorMap.has(key)) {
-        colorMap.set(key, c)
-      }
+  if (includeTimestamp && width >= 260) {
+    const ts = new Date().toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     })
+    ctx.font = '11px ui-monospace, SFMono-Regular, monospace'
+    ctx.fillStyle = colors.time
+    ctx.textAlign = 'right'
+    ctx.fillText(ts, width - 18, textY)
+    ctx.textAlign = 'left'
   }
-  
-  collectColors(element)
-  const descendants = element.querySelectorAll('*')
-  descendants.forEach(el => collectColors(el))
-  
-  return Array.from(colorMap.values())
 }
 
-function getAllTypography(element: Element): TypographyInfo[] {
-  const typoMap = new Map<string, TypographyInfo>()
-  
-  const collectTypo = (el: Element) => {
-    const typo = getTypography(el)
-    const key = `${typo.fontFamily}-${typo.fontSize}-${typo.fontWeight}`
-    if (!typoMap.has(key)) {
-      typoMap.set(key, { ...typo, color: window.getComputedStyle(el).color })
-    }
-  }
-  
-  collectTypo(element)
-  const textElements = element.querySelectorAll('p, span, h1, h2, h3, h4, h5, h6, a, li, td, th, label, button')
-  textElements.forEach(el => collectTypo(el))
-  
-  return Array.from(typoMap.values())
-}
-
-/**
- * 获取结构化的文本内容 - 按块级元素分段
- */
-function getStructuredTextContent(element: Element): string | undefined {
-  const lines: string[] = []
-  const blockTags = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TR', 'TD', 'TH', 'ARTICLE', 'SECTION', 'HEADER', 'FOOTER', 'BLOCKQUOTE', 'PRE', 'BR'])
-  
-  let currentLine: string[] = []
-  
-  const flushLine = () => {
-    if (currentLine.length > 0) {
-      const lineText = currentLine.join(' ').replace(/\s+/g, ' ').trim()
-      if (lineText) {
-        lines.push(lineText)
-      }
-      currentLine = []
-    }
-  }
-  
-  const collectText = (node: Node, depth: number) => {
-    if (depth > 15) return // 防止过深递归
-    
-    if (node.nodeType === Node.TEXT_NODE) {
-      const text = (node.textContent || '').replace(/\s+/g, ' ').trim()
-      if (text) {
-        currentLine.push(text)
-      }
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element
-      const tagName = el.tagName
-      
-      // 跳过不可见元素
-      if (tagName === 'SCRIPT' || tagName === 'STYLE' || tagName === 'NOSCRIPT' || tagName === 'SVG') return
-      
-      // BR 标签换行
-      if (tagName === 'BR') {
-        flushLine()
-        return
-      }
-      
-      // 块级元素前换行
-      if (blockTags.has(tagName)) {
-        flushLine()
-      }
-      
-      for (const child of el.childNodes) {
-        collectText(child, depth + 1)
-      }
-      
-      // 块级元素后换行
-      if (blockTags.has(tagName)) {
-        flushLine()
-      }
-    }
-  }
-  
-  collectText(element, 0)
-  flushLine() // 处理剩余内容
-  
-  // 合并行
-  let result = lines.join('\n')
-  
-  // 限制长度
-  if (result.length > 10000) {
-    result = result.slice(0, 10000) + '...'
-  }
-  
-  return result.length > 0 ? result : undefined
-}
-
-/**
- * 提取Next.js/_next/image优化后的原始图片URL
- */
-function extractNextImageUrl(url: string): string {
-  try {
-    // Next.js图片优化格式: /_next/image?url=<encoded-url>&w=<width>&q=<quality>
-    if (url.includes('/_next/image')) {
-      const urlObj = new URL(url, window.location.origin)
-      const originalUrl = urlObj.searchParams.get('url')
-      if (originalUrl) {
-        // 如果是相对路径，需要转换为完整URL
-        if (originalUrl.startsWith('/')) {
-          return new URL(originalUrl, window.location.origin).href
-        }
-        // 如果是完整URL（可能已编码）
-        return decodeURIComponent(originalUrl)
-      }
-    }
-  } catch (e) {
-    // 解析失败，返回原URL
-  }
-  return url
-}
-
-/**
- * 提取Nuxt.js图片优化后的原始图片URL
- */
-function extractNuxtImageUrl(url: string): string {
-  try {
-    // Nuxt Image格式: /_ipx/...或/_nuxt/image/...
-    if (url.includes('/_ipx/') || url.includes('/_nuxt/image/')) {
-      // 尝试从路径中提取原始URL
-      const match = url.match(/\/_(?:ipx|nuxt\/image)\/[^/]*\/(.+)/)
-      if (match && match[1]) {
-        const originalPath = decodeURIComponent(match[1])
-        if (originalPath.startsWith('http')) {
-          return originalPath
-        }
-        if (originalPath.startsWith('/')) {
-          return new URL(originalPath, window.location.origin).href
-        }
-      }
-    }
-  } catch (e) {
-    // 解析失败，返回原URL
-  }
-  return url
-}
-
-/**
- * 生成元素选择器
- */
-function getAssetSelector(element: Element): string {
-  if (element.id) return `#${element.id}`
-  const tag = element.tagName.toLowerCase()
-  const classes = Array.from(element.classList).slice(0, 2)
-  if (classes.length > 0) {
-    return `${tag}.${classes.join('.')}`
-  }
-  return tag
-}
-
-function getAllAssets(element: Element): AssetInfo[] {
-  const assets: AssetInfo[] = []
-  const svgContentSet = new Set<string>() // 用于 SVG 内容去重
-
-  // 检查元素自身是否是图片
-  if (element.tagName.toLowerCase() === 'img') {
-    const img = element as HTMLImageElement
-    if (img.src) {
-      let originalUrl = img.src
-      originalUrl = extractNextImageUrl(originalUrl)
-      originalUrl = extractNuxtImageUrl(originalUrl)
-
-      assets.push({
-        type: 'image',
-        url: originalUrl,
-        size: img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : undefined,
-        selector: getAssetSelector(img),
-      })
-    }
-  }
-
-  // 检查元素自身是否是 video
-  if (element.tagName.toLowerCase() === 'video') {
-    const video = element as HTMLVideoElement
-    let videoSrc = video.src
-    if (!videoSrc) {
-      const sourceEl = video.querySelector('source')
-      if (sourceEl) {
-        videoSrc = sourceEl.src
-      }
-    }
-    if (videoSrc) {
-      assets.push({
-        type: 'video',
-        url: videoSrc,
-        size: video.videoWidth && video.videoHeight
-          ? { width: video.videoWidth, height: video.videoHeight }
-          : undefined,
-        selector: getAssetSelector(video),
-      })
-    }
-  }
-
-  // 检查元素自身是否是 audio
-  if (element.tagName.toLowerCase() === 'audio') {
-    const audio = element as HTMLAudioElement
-    let audioSrc = audio.src
-    if (!audioSrc) {
-      const sourceEl = audio.querySelector('source')
-      if (sourceEl) {
-        audioSrc = sourceEl.src
-      }
-    }
-    if (audioSrc) {
-      assets.push({
-        type: 'audio',
-        url: audioSrc,
-        selector: getAssetSelector(audio),
-      })
-    }
-  }
-
-  // 检查元素自身是否是 SVG
-  if (element.tagName.toLowerCase() === 'svg') {
-    const svg = element as SVGElement
-    const svgContent = svg.outerHTML
-    if (svgContent.length <= 50000) {
-      const normalizedContent = svgContent
-        .replace(/\s*(width|height)=["'][^"']*["']/gi, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-
-      if (!svgContentSet.has(normalizedContent)) {
-        svgContentSet.add(normalizedContent)
-        const width = svg.getBoundingClientRect().width
-        const height = svg.getBoundingClientRect().height
-        assets.push({
-          type: 'svg',
-          url: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgContent)))}`,
-          size: { width: Math.round(width), height: Math.round(height) },
-          content: svgContent,
-          selector: getAssetSelector(svg),
-        })
-      }
-    }
-  }
-
-  // 收集同级元素的资源（如果父元素存在）
-  const parentElement = element.parentElement
-  if (parentElement) {
-    // 同级 img 元素
-    const siblingImages = Array.from(parentElement.querySelectorAll('img'))
-    siblingImages.forEach(img => {
-      if (img.src && img !== element) { // 排除自身避免重复
-        let originalUrl = img.src
-        originalUrl = extractNextImageUrl(originalUrl)
-        originalUrl = extractNuxtImageUrl(originalUrl)
-
-        assets.push({
-          type: 'image',
-          url: originalUrl,
-          size: img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : undefined,
-          selector: getAssetSelector(img),
-        })
-      }
-    })
-
-    // 同级 video 元素
-    const siblingVideos = Array.from(parentElement.querySelectorAll('video'))
-    siblingVideos.forEach(video => {
-      if (video !== element) {
-        let videoSrc = video.src
-        if (!videoSrc) {
-          const sourceEl = video.querySelector('source')
-          if (sourceEl) {
-            videoSrc = sourceEl.src
-          }
-        }
-        if (videoSrc) {
-          assets.push({
-            type: 'video',
-            url: videoSrc,
-            size: video.videoWidth && video.videoHeight
-              ? { width: video.videoWidth, height: video.videoHeight }
-              : undefined,
-            selector: getAssetSelector(video),
-          })
-        }
-      }
-    })
-
-    // 同级 audio 元素
-    const siblingAudios = Array.from(parentElement.querySelectorAll('audio'))
-    siblingAudios.forEach(audio => {
-      if (audio !== element) {
-        let audioSrc = audio.src
-        if (!audioSrc) {
-          const sourceEl = audio.querySelector('source')
-          if (sourceEl) {
-            audioSrc = sourceEl.src
-          }
-        }
-        if (audioSrc) {
-          assets.push({
-            type: 'audio',
-            url: audioSrc,
-            selector: getAssetSelector(audio),
-          })
-        }
-      }
-    })
-  }
-
-  // 图片 - img 标签（子元素）
-  const images = element.querySelectorAll('img')
-  images.forEach(img => {
-    if (img.src) {
-      let originalUrl = img.src
-
-      // 提取Next.js优化图片的原始URL
-      originalUrl = extractNextImageUrl(originalUrl)
-
-      // 提取Nuxt.js优化图片的原始URL
-      originalUrl = extractNuxtImageUrl(originalUrl)
-
-      assets.push({
-        type: 'image',
-        url: originalUrl,
-        size: img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : undefined,
-        selector: getAssetSelector(img),
-      })
-    }
-  })
-
-  // 图片 - picture 元素的 source（响应式图片）
-  const pictures = element.querySelectorAll('picture')
-  pictures.forEach(picture => {
-    const sources = picture.querySelectorAll('source')
-    sources.forEach(source => {
-      const srcset = source.srcset
-      if (srcset) {
-        // 解析 srcset，取第一个 URL
-        let firstSrc = srcset.split(',')[0].trim().split(' ')[0]
-        if (firstSrc && !firstSrc.startsWith('data:')) {
-          // 提取优化框架的原始URL
-          firstSrc = extractNextImageUrl(firstSrc)
-          firstSrc = extractNuxtImageUrl(firstSrc)
-
-          assets.push({
-            type: 'image',
-            url: firstSrc,
-            selector: getAssetSelector(picture),
-          })
-        }
-      }
-    })
-  })
-
-  // 视频
-  const videos = element.querySelectorAll('video')
-  videos.forEach(video => {
-    // 获取视频源
-    let videoSrc = video.src
-    if (!videoSrc) {
-      // 检查 source 子元素
-      const sourceEl = video.querySelector('source')
-      if (sourceEl) {
-        videoSrc = sourceEl.src
-      }
-    }
-
-    if (videoSrc) {
-      assets.push({
-        type: 'video',
-        url: videoSrc,
-        size: video.videoWidth && video.videoHeight
-          ? { width: video.videoWidth, height: video.videoHeight }
-          : undefined,
-        selector: getAssetSelector(video),
-      })
-    }
-  })
-
-  // 音频
-  const audios = element.querySelectorAll('audio')
-  audios.forEach(audio => {
-    // 获取音频源
-    let audioSrc = audio.src
-    if (!audioSrc) {
-      // 检查 source 子元素
-      const sourceEl = audio.querySelector('source')
-      if (sourceEl) {
-        audioSrc = sourceEl.src
-      }
-    }
-
-    if (audioSrc) {
-      assets.push({
-        type: 'audio',
-        url: audioSrc,
-        selector: getAssetSelector(audio),
-      })
-    }
-  })
-
-  // SVG - 限制大小避免存储问题，基于内容去重
-  const svgs = element.querySelectorAll('svg')
-  svgs.forEach(svg => {
-    const svgContent = svg.outerHTML
-    // 跳过超大 SVG
-    if (svgContent.length > 50000) return
-
-    // 提取 SVG 核心内容用于去重（去除尺寸属性）
-    const normalizedContent = svgContent
-      .replace(/\s*(width|height)=["'][^"']*["']/gi, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-
-    // 跳过已存在的相同 SVG
-    if (svgContentSet.has(normalizedContent)) return
-    svgContentSet.add(normalizedContent)
-
-    const width = svg.getBoundingClientRect().width
-    const height = svg.getBoundingClientRect().height
-    assets.push({
-      type: 'svg',
-      url: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgContent)))}`,
-      size: { width: Math.round(width), height: Math.round(height) },
-      content: svgContent,
-      selector: getAssetSelector(svg),
-    })
-  })
-
-  // 背景图片
-  const allElements = [element, ...Array.from(element.querySelectorAll('*'))]
-  allElements.forEach(el => {
-    const style = window.getComputedStyle(el)
-    const bgImage = style.backgroundImage
-    if (bgImage && bgImage !== 'none') {
-      const urlMatch = bgImage.match(/url\(["']?([^"')]+)["']?\)/)
-      if (urlMatch && urlMatch[1] && !urlMatch[1].startsWith('data:')) {
-        let bgUrl = urlMatch[1]
-
-        // 提取优化框架的原始URL
-        bgUrl = extractNextImageUrl(bgUrl)
-        bgUrl = extractNuxtImageUrl(bgUrl)
-
-        // 检查元素是否可见（用于锚定功能）
-        const rect = el.getBoundingClientRect()
-        const isVisible = rect.width > 0 && rect.height > 0
-
-        assets.push({
-          type: 'image',
-          url: bgUrl,
-          selector: isVisible ? getAssetSelector(el) : undefined,
-        })
-      }
-    }
-  })
-  
-  // 去重（基于 URL）
-  const uniqueAssets = assets.filter((asset, index, self) => 
-    index === self.findIndex(a => a.url === asset.url)
-  )
-  
-  return uniqueAssets
-}
-
-function getComputedStyles(element: Element): Record<string, string> {
-  const computed = window.getComputedStyle(element)
-  const importantProps = [
-    'display', 'position', 'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
-    'padding', 'margin', 'border', 'border-radius',
-    'background', 'background-color', 'background-image',
-    'color', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-align',
-    'flex-direction', 'justify-content', 'align-items', 'gap', 'flex-wrap',
-    'grid-template-columns', 'grid-template-rows', 'grid-gap',
-    'overflow', 'z-index', 'opacity', 'visibility',
-    'box-shadow', 'transform', 'transition', 'animation',
-  ]
-  
-  const styles: Record<string, string> = {}
-  importantProps.forEach(prop => {
-    const value = computed.getPropertyValue(prop)
-    if (value && value !== 'none' && value !== 'normal' && value !== 'auto' && value !== '0px' && value !== 'visible') {
-      styles[prop] = value
-    }
-  })
-  return styles
-}
-
-function analyzeElement(element: Element): SelectedElementInfo {
-  const rect = element.getBoundingClientRect()
-  // 获取文本内容 - 按直接子节点收集，保持结构
-  const textContent = getStructuredTextContent(element)
-  
-  return {
-    tagName: element.tagName.toLowerCase(),
-    id: element.id || '',
-    className: typeof element.className === 'string' ? element.className : '',
-    dimensions: { width: Math.round(rect.width), height: Math.round(rect.height) },
-    position: { x: Math.round(rect.left + window.scrollX), y: Math.round(rect.top + window.scrollY) },
-    boxModel: getBoxModel(element),
-    computedStyles: getComputedStyles(element),
-    textContent: textContent && textContent.length > 0 ? textContent : undefined,
-    colors: getAllColors(element),
-    typography: getAllTypography(element),
-    assets: getAllAssets(element),
-    selector: generateSelector(element),
-    ancestors: getAncestors(element),
-    children: getChildNodes(element),
-  }
+function buildScreenshotFilename(prefix: string): string {
+  const host = (window.location.hostname || 'page').replace(/[^a-z0-9.-]/gi, '-')
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  return `gripper-${prefix}-${host}-${stamp}.png`
 }
 
 export function App({ shadowRoot }: AppProps) {
-  const { isEnabled, theme, locale, setEnabled, setTheme, setLocale, toggleTool, setSidePanelOpen } = useToolbarStore()
+  const {
+    isEnabled,
+    theme,
+    locale,
+    showQuickCard,
+    setEnabled,
+    setTheme,
+    setLocale,
+    setShowQuickCard,
+    setSidePanelOpen,
+  } = useToolbarStore()
   const screenshotSettings = useScreenshotStore()
   const actualTheme = getActualTheme(theme)
   const t = getMessages(locale)
 
   const [selectedElement, setSelectedElement] = useState<Element | null>(null)
+  const [selectedInfo, setSelectedInfo] = useState<SelectedElementInfo | null>(null)
+  const [selectedAnchorRect, setSelectedAnchorRect] = useState<DOMRect | null>(null)
+  const [hasHistoryChild, setHasHistoryChild] = useState(false)
   const [hoveredElement, setHoveredElement] = useState<Element | null>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [isInspectorActive, setIsInspectorActive] = useState(true)
   const [isEyedropperActive, setIsEyedropperActive] = useState(false)
   const [isInspectAllActive, setIsInspectAllActive] = useState(false)
   const [isLayoutVisualizerActive, setIsLayoutVisualizerActive] = useState(false)
+  const [isRulerGuidesActive, setIsRulerGuidesActive] = useState(false)
+  const [isDesignOverlayActive, setIsDesignOverlayActive] = useState(false)
+  const [a11yIssues, setA11yIssues] = useState<A11yIssue[]>([])
+  const [showA11yPins, setShowA11yPins] = useState(false)
   const [isSearchActive, setIsSearchActive] = useState(false)
+  const [isRegionCaptureActive, setIsRegionCaptureActive] = useState(false)
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
+  const [isQuickCardDismissed, setIsQuickCardDismissed] = useState(false)
+  const [isCapturing, setIsCapturing] = useState(false)
+  const [shutterFlash, setShutterFlash] = useState(false)
+  const [toast, setToast] = useState<ToastPayload | null>(null)
+  const [aiMode, setAiMode] = useState<AIPromptMode>('replicate')
+  const [selectedLiveEdits, setSelectedLiveEdits] = useState<Record<string, string> | undefined>(
+    undefined
+  )
+  const [showBreadcrumbHud, setShowBreadcrumbHud] = useState(false)
 
-  // 记住原始选中的元素位置，用于上下键导航
-  const originalElementRef = useRef<Element | null>(null)
   const elementPathRef = useRef<Element[]>([])
   const pathIndexRef = useRef<number>(-1)
+  const hoveredElementRef = useRef<Element | null>(null)
+  const selectedElementRef = useRef<Element | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const locateShowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const locateClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastWheelStepRef = useRef<number>(0)
+  const fullCaptureAbortRef = useRef<AbortController | null>(null)
+  const originalInlineStylesRef = useRef<WeakMap<HTMLElement, Map<string, string>>>(new WeakMap())
+  const liveEditsRef = useRef<WeakMap<Element, Record<string, string>>>(new WeakMap())
 
-  // 初始化时从 chrome.storage 读取 theme 和 locale
+  const clearPendingTimers = useCallback(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    if (hudTimerRef.current) {
+      clearTimeout(hudTimerRef.current)
+      hudTimerRef.current = null
+    }
+    if (locateShowTimerRef.current) {
+      clearTimeout(locateShowTimerRef.current)
+      locateShowTimerRef.current = null
+    }
+    if (locateClearTimerRef.current) {
+      clearTimeout(locateClearTimerRef.current)
+      locateClearTimerRef.current = null
+    }
+  }, [])
+
+  // 卸载或扩展被外部关闭时确保中止长截图并清理全部定时器
   useEffect(() => {
-    chrome.storage.local.get(['theme', 'locale'], (result) => {
+    if (!isEnabled) {
+      fullCaptureAbortRef.current?.abort()
+      clearPendingTimers()
+    }
+  }, [isEnabled, clearPendingTimers])
+
+  useEffect(() => {
+    return () => {
+      fullCaptureAbortRef.current?.abort()
+      clearPendingTimers()
+    }
+  }, [clearPendingTimers])
+
+  // 滚动/缩放时 rAF 同步选中元素的锚点矩形，确保未固定速查卡丝滑跟随元素
+  useEffect(() => {
+    if (!isEnabled || !selectedElement || !showQuickCard || isQuickCardDismissed) return
+    let raf: number | null = null
+    const syncAnchor = () => {
+      if (raf !== null) return
+      raf = window.requestAnimationFrame(() => {
+        raf = null
+        if (!selectedElement.isConnected) return
+        setSelectedAnchorRect(selectedElement.getBoundingClientRect())
+      })
+    }
+    window.addEventListener('scroll', syncAnchor, { capture: true, passive: true })
+    window.addEventListener('resize', syncAnchor, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', syncAnchor, true)
+      window.removeEventListener('resize', syncAnchor)
+      if (raf !== null) window.cancelAnimationFrame(raf)
+    }
+  }, [isEnabled, selectedElement, showQuickCard, isQuickCardDismissed])
+
+  const showToast = useCallback(
+    (payload: Omit<ToastPayload, 'id'>, durationMs = 2600) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+      setToast({ ...payload, id: Date.now() })
+      if (durationMs > 0) {
+        toastTimerRef.current = setTimeout(() => {
+          setToast(null)
+          toastTimerRef.current = null
+        }, durationMs)
+      }
+    },
+    []
+  )
+
+  const flashBreadcrumbHud = useCallback((durationMs = 2600) => {
+    if (hudTimerRef.current) clearTimeout(hudTimerRef.current)
+    setShowBreadcrumbHud(true)
+    hudTimerRef.current = setTimeout(() => {
+      setShowBreadcrumbHud(false)
+      hudTimerRef.current = null
+    }, durationMs)
+  }, [])
+
+  const handleBreadcrumbHoverChange = useCallback((hovering: boolean) => {
+    if (hovering) {
+      if (hudTimerRef.current) {
+        clearTimeout(hudTimerRef.current)
+        hudTimerRef.current = null
+      }
+    } else {
+      hudTimerRef.current = setTimeout(() => {
+        setShowBreadcrumbHud(false)
+        hudTimerRef.current = null
+      }, 1200)
+    }
+  }, [])
+
+  // 同步 refs 供 wheel / keyboard 高频事件无闭包滞后读取
+  useEffect(() => {
+    hoveredElementRef.current = hoveredElement
+  }, [hoveredElement])
+
+  useEffect(() => {
+    selectedElementRef.current = selectedElement
+  }, [selectedElement])
+
+  useEffect(() => {
+    chrome.storage.local.get(['theme', 'locale', 'showQuickCard'], (result) => {
       const storedTheme = result.theme as string
       const storedLocale = result.locale as string
       if (storedTheme && ['light', 'dark', 'system'].includes(storedTheme)) {
@@ -667,13 +295,19 @@ export function App({ shadowRoot }: AppProps) {
       if (storedLocale && ['en', 'zh'].includes(storedLocale)) {
         setLocale(storedLocale as 'en' | 'zh')
       }
+      if (typeof result.showQuickCard === 'boolean') {
+        setShowQuickCard(result.showQuickCard)
+      }
     })
-  }, [setTheme, setLocale])
+  }, [setTheme, setLocale, setShowQuickCard])
 
-  // 监听截图设置变化 - 同步 popup 中的设置变更
   useEffect(() => {
-    const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
-      if (areaName === 'local' && changes['gripper-screenshot-settings']) {
+    const handleStorageChange = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName !== 'local') return
+      if (changes['gripper-screenshot-settings']) {
         try {
           const newValue = changes['gripper-screenshot-settings'].newValue
           if (typeof newValue === 'string') {
@@ -686,23 +320,13 @@ export function App({ shadowRoot }: AppProps) {
               }
             }
             if (parsed?.state) {
-              // 获取当前 store 状态，只有值真正变化时才更新
-              // 避免无限循环：storage 变化 -> 更新 store -> persist 写入 -> 再次触发
               const currentState = useScreenshotStore.getState()
-              const { showWatermark, includeTimestamp, expandCaptureArea, showGridOverlay } = parsed.state
-
-              if (currentState.showWatermark !== showWatermark) {
-                currentState.setShowWatermark(showWatermark)
-              }
-              if (currentState.includeTimestamp !== includeTimestamp) {
-                currentState.setIncludeTimestamp(includeTimestamp)
-              }
-              if (currentState.expandCaptureArea !== expandCaptureArea) {
-                currentState.setExpandCaptureArea(expandCaptureArea)
-              }
-              if (currentState.showGridOverlay !== showGridOverlay) {
-                currentState.setShowGridOverlay(showGridOverlay)
-              }
+              const { showWatermark, includeTimestamp, expandCaptureArea, showGridOverlay } =
+                parsed.state
+              if (currentState.showWatermark !== showWatermark) currentState.setShowWatermark(showWatermark)
+              if (currentState.includeTimestamp !== includeTimestamp) currentState.setIncludeTimestamp(includeTimestamp)
+              if (currentState.expandCaptureArea !== expandCaptureArea) currentState.setExpandCaptureArea(expandCaptureArea)
+              if (currentState.showGridOverlay !== showGridOverlay) currentState.setShowGridOverlay(showGridOverlay)
             }
           }
         } catch (error) {
@@ -722,497 +346,386 @@ export function App({ shadowRoot }: AppProps) {
 
   const sendElementInfo = useCallback((element: Element) => {
     const info = analyzeElement(element)
-    chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: info })
+    setSelectedInfo(info)
+    setSelectedAnchorRect(element.getBoundingClientRect())
+    setSelectedLiveEdits(liveEditsRef.current.get(element))
+    chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: info }).catch(() => {})
   }, [])
 
-  // 关闭扩展
-  const handleDisable = useCallback(async () => {
-    // 先清理状态
+  const sendDefaultHtmlInfo = useCallback(() => {
+    const htmlInfo = analyzeElement(document.documentElement)
+    chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: htmlInfo }).catch(() => {})
+  }, [])
+
+  const clearSelection = useCallback(() => {
     setSelectedElement(null)
+    setSelectedInfo(null)
+    setSelectedAnchorRect(null)
+    setSelectedLiveEdits(undefined)
     setHoveredElement(null)
+    setHasHistoryChild(false)
+    setShowBreadcrumbHud(false)
+    elementPathRef.current = []
+    pathIndexRef.current = -1
+  }, [])
+
+  const resetLocalModes = useCallback(() => {
+    fullCaptureAbortRef.current?.abort()
+    clearPendingTimers()
+    clearSelection()
     setIsPaused(false)
     setIsEyedropperActive(false)
     setIsInspectAllActive(false)
     setIsLayoutVisualizerActive(false)
+    setIsRulerGuidesActive(false)
+    setIsDesignOverlayActive(false)
+    setShowA11yPins(false)
+    setA11yIssues([])
     setIsSearchActive(false)
-    originalElementRef.current = null
-    elementPathRef.current = []
-    pathIndexRef.current = -1
+    setIsRegionCaptureActive(false)
+    setIsShortcutsOpen(false)
+    setToast(null)
     setSidePanelOpen(false)
+  }, [clearPendingTimers, clearSelection, setSidePanelOpen])
 
-    // 通知 background 更新状态和图标
+  const handleDisable = useCallback(async () => {
+    resetLocalModes()
+
     try {
-      await chrome.runtime.sendMessage({
-        type: 'DISABLE_EXTENSION'
-      })
-    } catch (error) {
-      console.error('[Gripper] Failed to send disable message:', error)
+      await chrome.runtime.sendMessage({ type: 'DISABLE_EXTENSION' })
+    } catch {
+      // ignore
     }
-
-    // 最后禁用组件（这会导致组件卸载）
     setEnabled(false)
-  }, [setEnabled, setSidePanelOpen])
+  }, [resetLocalModes, setEnabled])
 
-  // 选择元素
-  const selectElement = useCallback((element: Element | null, isNavigation = false) => {
-    if (element) {
-      setSelectedElement(element)
-      sendElementInfo(element)
-      
-      // 如果不是导航操作，则重置原始元素
-      if (!isNavigation) {
-        originalElementRef.current = element
-        // 构建从根到当前元素的路径
-        const path: Element[] = []
-        let current: Element | null = element
-        while (current && current !== document.body && current !== document.documentElement) {
-          path.unshift(current)
-          current = current.parentElement
+  // 选中元素（支持跨 Shadow DOM 构建完整逻辑路径）
+  const selectElement = useCallback(
+    (element: Element | null, isNavigation = false) => {
+      if (element) {
+        setSelectedElement(element)
+        setIsQuickCardDismissed(false)
+        sendElementInfo(element)
+
+        if (!isNavigation) {
+          const path: Element[] = []
+          let current: Element | null = element
+          while (current && current !== document.body && current !== document.documentElement) {
+            path.unshift(current)
+            current = getLogicalParent(current)
+          }
+          elementPathRef.current = path
+          pathIndexRef.current = path.length - 1
+          setHasHistoryChild(false)
         }
-        elementPathRef.current = path
-        pathIndexRef.current = path.length - 1
+      } else {
+        clearSelection()
       }
-    } else {
-      setSelectedElement(null)
-      originalElementRef.current = null
-      elementPathRef.current = []
-      pathIndexRef.current = -1
-    }
-  }, [sendElementInfo])
+    },
+    [sendElementInfo, clearSelection]
+  )
 
-  // 选择父级
   const selectParent = useCallback(() => {
     if (pathIndexRef.current > 0) {
       pathIndexRef.current--
       const parent = elementPathRef.current[pathIndexRef.current]
       if (parent) {
         setSelectedElement(parent)
+        setIsQuickCardDismissed(false)
+        setHasHistoryChild(pathIndexRef.current < elementPathRef.current.length - 1)
         sendElementInfo(parent)
+        flashBreadcrumbHud()
       }
-    } else if (selectedElement?.parentElement && selectedElement.parentElement !== document.body) {
-      // 扩展路径
-      elementPathRef.current.unshift(selectedElement.parentElement)
-      setSelectedElement(selectedElement.parentElement)
-      sendElementInfo(selectedElement.parentElement)
+      return
     }
-  }, [selectedElement, sendElementInfo])
+    const curr = selectedElementRef.current
+    const parent = curr ? getLogicalParent(curr) : null
+    if (parent && parent !== document.documentElement) {
+      elementPathRef.current.unshift(parent)
+      pathIndexRef.current = 0
+      setSelectedElement(parent)
+      setIsQuickCardDismissed(false)
+      setHasHistoryChild(elementPathRef.current.length > 1)
+      sendElementInfo(parent)
+      flashBreadcrumbHud()
+    }
+  }, [sendElementInfo, flashBreadcrumbHud])
 
-  // 选择子级（回到原始路径）
   const selectChild = useCallback(() => {
     if (pathIndexRef.current < elementPathRef.current.length - 1) {
       pathIndexRef.current++
       const child = elementPathRef.current[pathIndexRef.current]
       if (child) {
         setSelectedElement(child)
+        setIsQuickCardDismissed(false)
+        setHasHistoryChild(pathIndexRef.current < elementPathRef.current.length - 1)
         sendElementInfo(child)
+        flashBreadcrumbHud()
       }
-    }
-  }, [sendElementInfo])
-
-  const canSelectParent = !!selectedElement?.parentElement && selectedElement.parentElement !== document.body
-  // canSelectChild 使用 state 而不是直接访问 ref，避免渲染期间访问 ref
-  const [canSelectChild, setCanSelectChild] = useState(false)
-  
-  // 同步 canSelectChild 状态
-  useEffect(() => {
-    setCanSelectChild(pathIndexRef.current < elementPathRef.current.length - 1)
-  }, [selectedElement])
-
-  // Inspector 模式鼠标事件
-  const shouldInspect = isEnabled && !isPaused && !isEyedropperActive && isInspectorActive
-
-  // 注入全局样式来禁用页面交互效果（在审查模式激活时）
-  useEffect(() => {
-    if (!shouldInspect) {
       return
     }
-
-    // 创建样式标签来禁用页面的 hover、transition、animation 效果
-    const styleId = 'gripper-disable-interactions'
-    let styleEl = document.getElementById(styleId) as HTMLStyleElement
-
-    if (!styleEl) {
-      styleEl = document.createElement('style')
-      styleEl.id = styleId
-      styleEl.textContent = `
-        /* Gripper: 禁用页面交互效果 */
-        *:not(#gripper-root):not(#gripper-root *) {
-          transition: none !important;
-          animation: none !important;
-        }
-        *:not(#gripper-root):not(#gripper-root *):hover {
-          transform: none !important;
-          scale: none !important;
-          filter: none !important;
-        }
-      `
-      document.head.appendChild(styleEl)
-    }
-
-    return () => {
-      // 清理样式
-      const el = document.getElementById(styleId)
-      if (el) {
-        el.remove()
+    const curr = selectedElementRef.current
+    if (curr) {
+      const children = getLogicalChildren(curr)
+      if (children.length > 0) {
+        selectElement(children[0], false)
+        flashBreadcrumbHud()
       }
     }
-  }, [shouldInspect])
+  }, [sendElementInfo, selectElement, flashBreadcrumbHud])
 
-  useEffect(() => {
-    if (!shouldInspect) {
+  const selectAncestorByOffset = useCallback(
+    (offset: number) => {
+      let target: Element | null = selectedElementRef.current
+      for (let i = 0; i < offset && target; i++) {
+        target = getLogicalParent(target)
+      }
+      if (target && target !== document.documentElement) {
+        selectElement(target, false)
+        flashBreadcrumbHud()
+      }
+    },
+    [selectElement, flashBreadcrumbHud]
+  )
+
+  const canSelectParent =
+    !!selectedElement &&
+    (() => {
+      const p = getLogicalParent(selectedElement)
+      return !!p && p !== document.documentElement
+    })()
+
+  const canSelectChild =
+    !!selectedElement &&
+    (hasHistoryChild || getLogicalChildren(selectedElement).length > 0)
+
+  // 一键 Copy for AI（支持已选中元素或直接悬停按 Shift+A 瞬时抓包，自动融合框架源码坐标 + Live Edit Diff）
+  const handleCopyForAi = useCallback(
+    (modeOverride?: AIPromptMode) => {
+      const targetEl = selectedElement ?? hoveredElementRef.current
+      if (!targetEl) {
+        showToast({ message: t.tips.noElementSelected }, 1600)
+        return
+      }
+      const info =
+        selectedElement && selectedInfo ? selectedInfo : analyzeElement(targetEl)
+      const mode = modeOverride ?? aiMode
+      const liveEdits = liveEditsRef.current.get(targetEl)
+      const prompt = buildAIContextPrompt(info, mode, liveEdits, locale)
+      void copyTextToClipboard(prompt)
+      const suffix = info.frameworkInfo
+        ? ` (<${info.frameworkInfo.componentName} />)`
+        : ''
+      showToast({ message: `${t.tips.aiContextCopied}${suffix}` })
+    },
+    [selectedInfo, selectedElement, aiMode, locale, showToast, t.tips]
+  )
+
+  const handleProgressiveEscape = useCallback(() => {
+    if (fullCaptureAbortRef.current) {
+      fullCaptureAbortRef.current.abort()
       return
     }
+    if (isShortcutsOpen) {
+      setIsShortcutsOpen(false)
+      return
+    }
+    if (isRegionCaptureActive) {
+      setIsRegionCaptureActive(false)
+      setIsInspectorActive(true)
+      return
+    }
+    if (isSearchActive) {
+      setIsSearchActive(false)
+      setIsInspectorActive(true)
+      return
+    }
+    if (isEyedropperActive) {
+      setIsEyedropperActive(false)
+      setIsInspectorActive(true)
+      return
+    }
+    if (isDesignOverlayActive) {
+      setIsDesignOverlayActive(false)
+      return
+    }
+    if (isRulerGuidesActive) {
+      setIsRulerGuidesActive(false)
+      return
+    }
+    if (showA11yPins) {
+      setShowA11yPins(false)
+      return
+    }
+    if (selectedElement) {
+      clearSelection()
+      sendDefaultHtmlInfo()
+      showToast({ message: t.tips.escClearedSelection }, 1800)
+      return
+    }
+    void handleDisable()
+  }, [
+    isShortcutsOpen,
+    isRegionCaptureActive,
+    isSearchActive,
+    isEyedropperActive,
+    isDesignOverlayActive,
+    isRulerGuidesActive,
+    showA11yPins,
+    selectedElement,
+    clearSelection,
+    sendDefaultHtmlInfo,
+    showToast,
+    t.tips.escClearedSelection,
+    handleDisable,
+  ])
+
+  const shouldInspect =
+    isEnabled &&
+    !isPaused &&
+    !isEyedropperActive &&
+    !isRegionCaptureActive &&
+    !isShortcutsOpen &&
+    isInspectorActive
+
+  // 开放 Shadow DOM 穿透审查 + Alt+滚轮丝滑穿梭父/子层级
+  useEffect(() => {
+    if (!shouldInspect) return
 
     const handleMouseOver = (e: MouseEvent) => {
-      const target = e.target as Element
-      if (target.closest('#gripper-root')) { setHoveredElement(null); return }
+      const target = getDeepEventTarget(e)
       setHoveredElement(target)
     }
 
-    const handleMouseOut = () => setHoveredElement(null)
+    const handleMouseOut = (e: MouseEvent) => {
+      if (!e.relatedTarget) setHoveredElement(null)
+    }
+
+    const suppressPointer = (e: Event) => {
+      const target = getDeepEventTarget(e)
+      if (!target) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
 
     const handleClick = (e: MouseEvent) => {
-      const target = e.target as Element
-      if (target.closest('#gripper-root')) return
+      const target = getDeepEventTarget(e)
+      if (!target) return
       e.preventDefault()
       e.stopPropagation()
       selectElement(target, false)
     }
 
+    // Alt + 滚轮穿梭父/子层级（110ms 防抖冷却，完美适配 MacBook 触控板惯性滚动）
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+
+      if (Math.abs(e.deltaY) < 8) return
+      const now = Date.now()
+      if (now - lastWheelStepRef.current < 110) return
+      lastWheelStepRef.current = now
+
+      // 若尚未锁定元素，自动以当前悬停或光标处最深元素为起点
+      if (!selectedElementRef.current) {
+        const seed = hoveredElementRef.current || deepElementFromPoint(e.clientX, e.clientY)
+        if (!seed) return
+        selectElement(seed, false)
+        flashBreadcrumbHud()
+        return
+      }
+
+      if (e.deltaY < 0) {
+        selectParent()
+      } else {
+        selectChild()
+      }
+    }
+
     document.addEventListener('mouseover', handleMouseOver, true)
     document.addEventListener('mouseout', handleMouseOut, true)
+    document.addEventListener('pointerdown', suppressPointer, true)
+    document.addEventListener('mousedown', suppressPointer, true)
     document.addEventListener('click', handleClick, true)
+    window.addEventListener('wheel', handleWheel, { capture: true, passive: false })
 
     return () => {
       document.removeEventListener('mouseover', handleMouseOver, true)
       document.removeEventListener('mouseout', handleMouseOut, true)
+      document.removeEventListener('pointerdown', suppressPointer, true)
+      document.removeEventListener('mousedown', suppressPointer, true)
       document.removeEventListener('click', handleClick, true)
+      window.removeEventListener('wheel', handleWheel, { capture: true })
       setHoveredElement(null)
     }
-  }, [shouldInspect, selectElement])
+  }, [shouldInspect, selectElement, selectParent, selectChild, flashBreadcrumbHud])
 
-  // 暂停/恢复
   const handleTogglePause = useCallback(() => {
-    if (isPaused) {
-      setIsPaused(false)
-    } else {
-      setIsPaused(true)
-      setSelectedElement(null)
-      setHoveredElement(null)
-    }
-  }, [isPaused])
+    setIsPaused((prev) => {
+      if (!prev) clearSelection()
+      return !prev
+    })
+  }, [clearSelection])
 
-  // 吸管工具
-  const handleToggleEyedropper = useCallback(() => {
-    if (isEyedropperActive) {
-      setIsEyedropperActive(false)
-      toggleTool('inspector')
-    } else {
-      setIsEyedropperActive(true)
-      setSelectedElement(null)
-      setHoveredElement(null)
-    }
-  }, [isEyedropperActive, toggleTool])
-
-  const handleColorPick = useCallback((color: string) => {
-    console.log('[Gripper] Color picked:', color)
-    setIsEyedropperActive(false)
-    toggleTool('inspector')
-  }, [toggleTool])
-
-  // 截图功能
-  const handleScreenshot = useCallback(async () => {
-    try {
-      // 如果有选中元素，截取选中元素区域；否则截取整个页面
-      const rect = selectedElement?.getBoundingClientRect()
-
-      // 如果不显示网格覆盖，临时隐藏所有高亮元素
-      const shouldHideOverlays = !screenshotSettings.showGridOverlay
-      let tempSelectedElement: Element | null = null
-      if (shouldHideOverlays) {
-        tempSelectedElement = selectedElement
-        setHoveredElement(null)
-        setSelectedElement(null)
-        // 等待 React 更新 DOM
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
-
-      // 发送消息给 background script 请求截图
-      chrome.runtime.sendMessage({
-        type: 'TAKE_SCREENSHOT',
-        payload: {
-          rect: rect ? {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-          } : null
-        }
-      }, async (response) => {
-        if (response?.success && response.dataUrl) {
-          try {
-            let finalDataUrl = response.dataUrl
-
-            // 如果有选中区域，需要裁剪图片并添加水印
-            if (rect) {
-              // 创建临时 canvas 用于裁剪
-              const img = new Image()
-              await new Promise<void>((resolve, reject) => {
-                img.onload = () => resolve()
-                img.onerror = reject
-                img.src = response.dataUrl
-              })
-
-              // 使用设备像素比提高精度
-              const dpr = window.devicePixelRatio || 1
-
-              // 计算截图区域 - 根据设置决定是否扩展
-              let captureX = rect.x
-              let captureY = rect.y
-              let captureWidth = rect.width
-              let captureHeight = rect.height
-
-              if (screenshotSettings.expandCaptureArea) {
-                // 计算扩展后的截图区域
-                // 添加固定边距（40px）或元素尺寸的 20%，取较大值
-                const paddingX = Math.max(40, rect.width * 0.2)
-                const paddingY = Math.max(40, rect.height * 0.2)
-
-                // 计算扩展后的坐标，确保不超出视口范围
-                captureX = Math.max(0, rect.x - paddingX)
-                captureY = Math.max(0, rect.y - paddingY)
-                captureWidth = Math.min(
-                  window.innerWidth - captureX,
-                  rect.width + paddingX * 2
-                )
-                captureHeight = Math.min(
-                  window.innerHeight - captureY,
-                  rect.height + paddingY * 2
-                )
-              }
-
-              // 水印区域高度 - 根据设置决定是否需要
-              const watermarkHeight = screenshotSettings.showWatermark ? 60 : 0
-
-              // 创建 canvas 进行裁剪和可能添加水印
-              const canvas = document.createElement('canvas')
-              const finalWidth = captureWidth * dpr
-              const finalHeight = (captureHeight + watermarkHeight) * dpr
-              canvas.width = finalWidth
-              canvas.height = finalHeight
-              const ctx = canvas.getContext('2d')
-
-              if (ctx) {
-                // 设置高质量渲染
-                ctx.imageSmoothingEnabled = true
-                ctx.imageSmoothingQuality = 'high'
-
-                // 按照设备像素比缩放
-                ctx.scale(dpr, dpr)
-
-                // 绘制截图内容
-                ctx.drawImage(
-                  img,
-                  captureX,
-                  captureY,
-                  captureWidth,
-                  captureHeight,
-                  0,
-                  0,
-                  captureWidth,
-                  captureHeight
-                )
-
-                // 如果启用水印，绘制水印区域
-                if (screenshotSettings.showWatermark) {
-                  // 根据主题定义水印配色
-                  const watermarkColors = actualTheme === 'dark' ? {
-                    gradientStart: '#1f2937',
-                    gradientEnd: '#111827',
-                    border: '#374151',
-                    logo: '#ffffff',
-                    brandText: '#f9fafb',
-                    captionText: '#9ca3af',
-                    timestamp: '#6b7280'
-                  } : {
-                    gradientStart: '#f8f9fa',
-                    gradientEnd: '#e9ecef',
-                    border: '#dee2e6',
-                    logo: '#000000',
-                    brandText: '#1f2937',
-                    captionText: '#6b7280',
-                    timestamp: '#9ca3af'
-                  }
-
-                  // 绘制水印区域背景（渐变效果）
-                  const gradient = ctx.createLinearGradient(0, captureHeight, 0, captureHeight + watermarkHeight)
-                  gradient.addColorStop(0, watermarkColors.gradientStart)
-                  gradient.addColorStop(1, watermarkColors.gradientEnd)
-                  ctx.fillStyle = gradient
-                  ctx.fillRect(0, captureHeight, captureWidth, watermarkHeight)
-
-                  // 绘制顶部分割线
-                  ctx.strokeStyle = watermarkColors.border
-                  ctx.lineWidth = 1
-                  ctx.beginPath()
-                  ctx.moveTo(0, captureHeight)
-                  ctx.lineTo(captureWidth, captureHeight)
-                  ctx.stroke()
-
-                  // 绘制 Logo (SVG path)
-                  const logoSize = 24
-                  const logoX = 20
-                  const logoY = captureHeight + (watermarkHeight - logoSize) / 2
-
-                  ctx.save()
-                  ctx.translate(logoX, logoY)
-                  ctx.scale(logoSize / 24, logoSize / 24)
-                  ctx.fillStyle = watermarkColors.logo
-                  ctx.fill(new Path2D('M.975 7q0-2.5 1.763-4.262T7 .974V3Q5.35 3 4.175 4.175T3 7zM5.3 18.725Q3.025 16.45 3.025 13.25T5.3 7.775L7.05 6l.3.3q.725.725.725 1.762T7.35 9.826l-.35.35q-.3.3-.3.713t.3.712l.9.9q.65.65.65 1.575T7.9 15.65l1.075 1.075q1.1-1.1 1.1-2.637T8.95 11.425l-.55-.55q.65-.65.925-1.463T9.55 7.75l4.475-4.475q.3-.3.713-.3t.712.3t.3.712t-.3.713l-4.675 4.675l1.05 1.05l6.025-6q.3-.3.7-.3t.7.3t.3.7t-.3.7l-6 6.025l1.05 1.05l5.3-5.3q.3-.3.713-.3t.712.3t.3.713t-.3.712l-5.3 5.3l1.05 1.05l4.05-4.05q.3-.3.713-.3t.712.3t.3.713t-.3.712l-6 5.975Q13.975 21 10.775 21T5.3 18.725m11.7 4.3V21q1.65 0 2.825-1.175T21 17h2.025q0 2.5-1.763 4.263T17 23.025'))
-                  ctx.restore()
-
-                  // 绘制文字
-                  const textX = logoX + logoSize + 12
-                  const textY = captureHeight + watermarkHeight / 2
-
-                  // 品牌名称
-                  ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                  ctx.fillStyle = watermarkColors.brandText
-                  ctx.textBaseline = 'middle'
-                  ctx.fillText('Gripper', textX, textY - 8)
-
-                  // 获取国际化文本
-                  const capturedByText = t.screenshot.capturedBy
-
-                  // 副标题文字
-                  ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                  ctx.fillStyle = watermarkColors.captionText
-                  ctx.fillText(capturedByText, textX, textY + 10)
-
-                  // 右侧添加时间戳 - 根据设置决定是否显示
-                  if (screenshotSettings.includeTimestamp) {
-                    const now = new Date()
-                    const timeStr = now.toLocaleTimeString(locale === 'zh' ? 'zh-CN' : 'en-US', {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })
-                    const dateStr = now.toLocaleDateString(locale === 'zh' ? 'zh-CN' : 'en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric'
-                    })
-                    const timestampText = `${dateStr} ${timeStr}`
-
-                    ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                    ctx.fillStyle = watermarkColors.timestamp
-                    ctx.textAlign = 'right'
-                    ctx.fillText(timestampText, captureWidth - 20, textY)
-                    ctx.textAlign = 'left' // 恢复默认对齐
-                  }
-                }
-
-                finalDataUrl = canvas.toDataURL('image/png', 1.0)
-              }
-            }
-
-            // 发送给 background script 使用 chrome.downloads API 下载
-            const filename = rect ? 'gripper-element-screenshot.png' : 'gripper-page-screenshot.png'
-
-            chrome.runtime.sendMessage({
-              type: 'DOWNLOAD_SCREENSHOT',
-              payload: {
-                dataUrl: finalDataUrl,
-                filename
-              }
-            }, (downloadResponse) => {
-              if (downloadResponse?.success) {
-                console.log('[Gripper] Screenshot downloaded:', filename)
-              } else {
-                console.error('[Gripper] Screenshot download failed:', downloadResponse?.error)
-              }
-
-              // 恢复之前选中的元素
-              if (shouldHideOverlays && tempSelectedElement) {
-                setSelectedElement(tempSelectedElement)
-              }
-            })
-          } catch (error) {
-            console.error('[Gripper] Screenshot processing error:', error)
-            // 恢复之前选中的元素
-            if (shouldHideOverlays && tempSelectedElement) {
-              setSelectedElement(tempSelectedElement)
-            }
-          }
-        } else {
-          console.error('[Gripper] Screenshot capture failed:', response?.error)
-          // 恢复之前选中的元素
-          if (shouldHideOverlays && tempSelectedElement) {
-            setSelectedElement(tempSelectedElement)
-          }
-        }
-      })
-    } catch (error) {
-      console.error('[Gripper] Screenshot error:', error)
-    }
-  }, [selectedElement, t, locale, actualTheme, screenshotSettings])
-
-  // 发送默认 html 元素信息
-  const sendDefaultHtmlInfo = useCallback(() => {
-    const htmlEl = document.documentElement
-    const defaultInfo = analyzeElement(htmlEl)
-    chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: defaultInfo })
-  }, [])
-
-  // 单个审查切换
   const handleToggleInspector = useCallback(() => {
     if (isInspectorActive) {
-      // 关闭单个审查时，清除选中状态并恢复 html 信息
       setIsInspectorActive(false)
-      setSelectedElement(null)
-      setHoveredElement(null)
-      originalElementRef.current = null
-      elementPathRef.current = []
-      pathIndexRef.current = -1
+      clearSelection()
       sendDefaultHtmlInfo()
     } else {
-      // 开启单个审查时，关闭全量审查和搜索
       setIsInspectorActive(true)
       setIsInspectAllActive(false)
       setIsSearchActive(false)
+      setIsEyedropperActive(false)
+      setIsRegionCaptureActive(false)
     }
-  }, [isInspectorActive, sendDefaultHtmlInfo])
+  }, [isInspectorActive, clearSelection, sendDefaultHtmlInfo])
 
-  // 全量审查
+  const handleToggleEyedropper = useCallback(() => {
+    if (isEyedropperActive) {
+      setIsEyedropperActive(false)
+      setIsInspectorActive(true)
+    } else {
+      setIsEyedropperActive(true)
+      setIsInspectorActive(false)
+      setIsInspectAllActive(false)
+      setIsSearchActive(false)
+      setIsRegionCaptureActive(false)
+      clearSelection()
+    }
+  }, [isEyedropperActive, clearSelection])
+
+  const handleColorPick = useCallback(
+    (formattedColor: string, entry: PickedColorEntry) => {
+      setIsEyedropperActive(false)
+      setIsInspectorActive(true)
+      showToast({
+        message: `${t.tips.colorCopied}: ${formattedColor}`,
+        colorSwatch: entry.hex,
+      })
+    },
+    [showToast, t.tips.colorCopied]
+  )
+
   const handleToggleInspectAll = useCallback(() => {
     if (isInspectAllActive) {
-      // 关闭全量审查
       setIsInspectAllActive(false)
     } else {
-      // 开启全量审查时，关闭单个审查、搜索并清除选中状态
       setIsInspectAllActive(true)
       setIsInspectorActive(false)
       setIsSearchActive(false)
-      setSelectedElement(null)
-      setHoveredElement(null)
-      originalElementRef.current = null
-      elementPathRef.current = []
-      pathIndexRef.current = -1
+      setIsEyedropperActive(false)
+      setIsRegionCaptureActive(false)
+      clearSelection()
       sendDefaultHtmlInfo()
     }
-  }, [isInspectAllActive, sendDefaultHtmlInfo])
+  }, [isInspectAllActive, clearSelection, sendDefaultHtmlInfo])
 
-  // Grid/Flexbox 可视化
   const handleToggleLayoutVisualizer = useCallback(() => {
-    if (isLayoutVisualizerActive) {
-      // 关闭布局可视化
-      setIsLayoutVisualizerActive(false)
-    } else {
-      // 开启布局可视化
-      setIsLayoutVisualizerActive(true)
-    }
-  }, [isLayoutVisualizerActive])
+    setIsLayoutVisualizerActive((prev) => !prev)
+  }, [])
 
-  // 搜索切换 - 与审查、全量审查互斥
   const handleToggleSearch = useCallback(() => {
     if (isSearchActive) {
       setIsSearchActive(false)
@@ -1221,38 +734,327 @@ export function App({ shadowRoot }: AppProps) {
       setIsSearchActive(true)
       setIsInspectorActive(false)
       setIsInspectAllActive(false)
-      setSelectedElement(null)
-      setHoveredElement(null)
-      originalElementRef.current = null
-      elementPathRef.current = []
-      pathIndexRef.current = -1
+      setIsEyedropperActive(false)
+      setIsRegionCaptureActive(false)
+      clearSelection()
     }
-  }, [isSearchActive, sendDefaultHtmlInfo])
+  }, [isSearchActive, clearSelection, sendDefaultHtmlInfo])
 
-  // 搜索选中元素
-  const handleSearchSelect = useCallback((element: Element) => {
-    setSelectedElement(element)
-    sendElementInfo(element)
-    originalElementRef.current = element
-    elementPathRef.current = [element]
-    pathIndexRef.current = 0
-  }, [sendElementInfo])
+  const handleToggleRegionScreenshot = useCallback(() => {
+    if (isRegionCaptureActive) {
+      setIsRegionCaptureActive(false)
+      setIsInspectorActive(true)
+    } else {
+      setIsRegionCaptureActive(true)
+      setIsInspectorActive(false)
+      setIsEyedropperActive(false)
+      setIsSearchActive(false)
+    }
+  }, [isRegionCaptureActive])
 
-  // 监听来自 popup/background/sidepanel 的消息
+  const handleCopyScreenshotImage = useCallback(async (dataUrl: string): Promise<boolean> => {
+    try {
+      const res = await fetch(dataUrl)
+      const blob = await res.blob()
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      return true
+    } catch (error) {
+      console.error('[Gripper] Failed to copy image to clipboard:', error)
+      return false
+    }
+  }, [])
+
+  const handleDownloadScreenshotImage = useCallback((dataUrl: string, filename: string) => {
+    chrome.runtime.sendMessage({
+      type: 'DOWNLOAD_SCREENSHOT',
+      payload: { dataUrl, filename },
+    })
+  }, [])
+
+  const captureRectScreenshot = useCallback(
+    async (
+      customRect: { x: number; y: number; width: number; height: number } | null,
+      kind: 'element' | 'region' | 'page'
+    ) => {
+      try {
+        setIsCapturing(true)
+        await new Promise((resolve) => window.requestAnimationFrame(() => setTimeout(resolve, 60)))
+
+        const response = await new Promise<{ success?: boolean; dataUrl?: string; error?: string }>(
+          (resolve) => {
+            chrome.runtime.sendMessage(
+              { type: 'TAKE_SCREENSHOT', payload: { rect: customRect } },
+              resolve
+            )
+          }
+        )
+
+        setIsCapturing(false)
+
+        if (!response?.success || !response.dataUrl) {
+          console.error('[Gripper] Screenshot capture failed:', response?.error)
+          showToast({ message: t.screenshot.captureFailed }, 2600)
+          return
+        }
+
+        setShutterFlash(true)
+        setTimeout(() => setShutterFlash(false), 260)
+
+        const img = new Image()
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve()
+          img.onerror = reject
+          img.src = response.dataUrl!
+        })
+
+        const scaleX = img.naturalWidth / Math.max(1, window.innerWidth)
+        const scaleY = img.naturalHeight / Math.max(1, window.innerHeight)
+        const dpr = Math.max(scaleX, scaleY, window.devicePixelRatio || 1)
+
+        let captureX = 0
+        let captureY = 0
+        let captureWidth = window.innerWidth
+        let captureHeight = window.innerHeight
+
+        if (customRect) {
+          const clampedX = Math.max(0, customRect.x)
+          const clampedY = Math.max(0, customRect.y)
+          const clampedW = Math.min(window.innerWidth - clampedX, customRect.width - Math.max(0, -customRect.x))
+          const clampedH = Math.min(window.innerHeight - clampedY, customRect.height - Math.max(0, -customRect.y))
+
+          // 仅当目标仍在当前视口内可见时裁切，完全滚出视口则安全回退至当前视口全屏
+          if (clampedW >= 4 && clampedH >= 4) {
+            captureX = clampedX
+            captureY = clampedY
+            captureWidth = clampedW
+            captureHeight = clampedH
+
+            if (kind === 'element' && screenshotSettings.expandCaptureArea) {
+              const padX = Math.max(36, customRect.width * 0.16)
+              const padY = Math.max(36, customRect.height * 0.16)
+              captureX = Math.max(0, clampedX - padX)
+              captureY = Math.max(0, clampedY - padY)
+              captureWidth = Math.min(window.innerWidth - captureX, clampedW + padX * 2)
+              captureHeight = Math.min(window.innerHeight - captureY, clampedH + padY * 2)
+            }
+          }
+        }
+
+        const watermarkHeight = screenshotSettings.showWatermark ? WATERMARK_HEIGHT : 0
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(captureWidth * dpr))
+        canvas.height = Math.max(1, Math.round((captureHeight + watermarkHeight) * dpr))
+        const ctx = canvas.getContext('2d')
+
+        let finalDataUrl = response.dataUrl
+
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.scale(dpr, dpr)
+
+          ctx.drawImage(
+            img,
+            captureX * scaleX,
+            captureY * scaleY,
+            captureWidth * scaleX,
+            captureHeight * scaleY,
+            0,
+            0,
+            captureWidth,
+            captureHeight
+          )
+
+          if (screenshotSettings.showWatermark) {
+            drawWatermarkBar(
+              ctx,
+              captureWidth,
+              captureHeight,
+              actualTheme,
+              locale,
+              t.screenshot.capturedBy,
+              screenshotSettings.includeTimestamp
+            )
+          }
+
+          finalDataUrl = canvas.toDataURL('image/png', 1.0)
+        }
+
+        const filename = buildScreenshotFilename(kind)
+
+        showToast(
+          {
+            message: t.screenshot.capturedToast,
+            screenshot: { dataUrl: finalDataUrl, filename },
+          },
+          10000
+        )
+      } catch (error) {
+        setIsCapturing(false)
+        console.error('[Gripper] Screenshot processing error:', error)
+        showToast({ message: t.screenshot.captureFailed }, 2600)
+      }
+    },
+    [screenshotSettings, actualTheme, t.screenshot, locale, showToast]
+  )
+
+  const handleScreenshot = useCallback(() => {
+    const rect = selectedElement?.getBoundingClientRect()
+    if (rect && rect.width > 0 && rect.height > 0) {
+      void captureRectScreenshot(
+        { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        'element'
+      )
+    } else {
+      void captureRectScreenshot(null, 'page')
+    }
+  }, [selectedElement, captureRectScreenshot])
+
+  const handleRegionCaptured = useCallback(
+    (rect: { x: number; y: number; width: number; height: number }) => {
+      setIsRegionCaptureActive(false)
+      setIsInspectorActive(true)
+      void captureRectScreenshot(rect, 'region')
+    },
+    [captureRectScreenshot]
+  )
+
+  // 整页滚动长截图（自动隐藏固定导航防重复 + Esc 随时中止 + 支持品牌水印）
+  const handleFullPageScreenshot = useCallback(async () => {
+    if (fullCaptureAbortRef.current) return
+    const controller = new AbortController()
+    fullCaptureAbortRef.current = controller
+
+    const onEscAbort = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        controller.abort()
+      }
+    }
+    window.addEventListener('keydown', onEscAbort, true)
+
+    try {
+      setIsCapturing(true)
+      await new Promise((resolve) => window.requestAnimationFrame(() => setTimeout(resolve, 60)))
+
+      const result = await captureFullPage({
+        signal: controller.signal,
+        captureViewport: () =>
+          new Promise<string | null>((resolve) => {
+            chrome.runtime.sendMessage(
+              { type: 'TAKE_SCREENSHOT', payload: { rect: null } },
+              (res?: { success?: boolean; dataUrl?: string }) => {
+                resolve(res?.success && res.dataUrl ? res.dataUrl : null)
+              }
+            )
+          }),
+      })
+
+      setIsCapturing(false)
+      setShutterFlash(true)
+      setTimeout(() => setShutterFlash(false), 260)
+
+      let finalCanvas = result.canvas
+      if (screenshotSettings.showWatermark) {
+        const totalLogicalH = result.logicalHeight + WATERMARK_HEIGHT
+        const exportDpr =
+          totalLogicalH * result.dpr > MAX_EXPORT_CANVAS_HEIGHT
+            ? MAX_EXPORT_CANVAS_HEIGHT / totalLogicalH
+            : result.dpr
+        const out = document.createElement('canvas')
+        out.width = Math.max(1, Math.round(result.logicalWidth * exportDpr))
+        out.height = Math.max(1, Math.round(totalLogicalH * exportDpr))
+        const ctx = out.getContext('2d')
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.drawImage(
+            result.canvas,
+            0,
+            0,
+            result.canvas.width,
+            result.canvas.height,
+            0,
+            0,
+            out.width,
+            Math.round(result.logicalHeight * exportDpr)
+          )
+          ctx.scale(exportDpr, exportDpr)
+          drawWatermarkBar(
+            ctx,
+            result.logicalWidth,
+            result.logicalHeight,
+            actualTheme,
+            locale,
+            t.screenshot.capturedBy,
+            screenshotSettings.includeTimestamp
+          )
+          finalCanvas = out
+        }
+      }
+
+      const dataUrl = finalCanvas.toDataURL('image/png', 1.0)
+      if (!dataUrl || dataUrl === 'data:,') {
+        throw new Error('Canvas export exceeded browser limits')
+      }
+      const filename = buildScreenshotFilename('fullpage')
+      const summary =
+        locale === 'zh'
+          ? `${t.screenshot.fullPageReady}（${result.slicesCaptured} 屏 · ${result.logicalWidth}×${result.logicalHeight}）`
+          : `${t.screenshot.fullPageReady} (${result.slicesCaptured}× · ${result.logicalWidth}×${result.logicalHeight})`
+      showToast(
+        {
+          message: summary,
+          screenshot: { dataUrl, filename },
+        },
+        12000
+      )
+    } catch (error) {
+      setIsCapturing(false)
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        showToast({ message: t.screenshot.fullPageCancelled }, 2000)
+      } else {
+        console.error('[Gripper] Full-page capture failed:', error)
+        showToast({ message: t.screenshot.captureFailed }, 2600)
+      }
+    } finally {
+      window.removeEventListener('keydown', onEscAbort, true)
+      fullCaptureAbortRef.current = null
+    }
+  }, [screenshotSettings, actualTheme, t.screenshot, locale, showToast])
+
+  const handleSearchSelect = useCallback(
+    (element: Element) => {
+      selectElement(element, false)
+    },
+    [selectElement]
+  )
+
+  const handleOpenSidePanel = useCallback(() => {
+    chrome.runtime.sendMessage({ type: 'OPEN_SIDE_PANEL' }, (res) => {
+      if (res?.success) setSidePanelOpen(true)
+    })
+  }, [setSidePanelOpen])
+
+  // 监听来自 Popup / Background / SidePanel 的消息
   useEffect(() => {
     const handleMessage = (
-      message: { type: string; payload?: unknown; selector?: string },
+      message: {
+        type: string
+        payload?: unknown
+        selector?: string
+        ancestorOffset?: number
+        childIndex?: number
+        property?: string
+        value?: string
+      },
       _sender: chrome.runtime.MessageSender,
       sendResponse: (response: unknown) => void
     ) => {
       switch (message.type) {
         case 'DISABLE_EXTENSION':
-          handleDisable()
-          sendResponse({ success: true })
-          return false
-        case 'ENABLE_EXTENSION':
-          setEnabled(true)
-          sendResponse({ success: true })
+          // 响应来自 Popup 或 Alt+Shift+G 的外部关闭，彻底清理本地全部瞬态模式（由 content/index.tsx 返回 sendResponse）
+          resetLocalModes()
           return false
         case 'LOCALE_CHANGED':
           if (message.payload && typeof message.payload === 'object' && 'locale' in message.payload) {
@@ -1266,6 +1068,16 @@ export function App({ shadowRoot }: AppProps) {
           }
           sendResponse({ success: true })
           return false
+        case 'QUICK_CARD_CHANGED':
+          if (
+            message.payload &&
+            typeof message.payload === 'object' &&
+            'showQuickCard' in message.payload
+          ) {
+            setShowQuickCard((message.payload as { showQuickCard: boolean }).showQuickCard)
+          }
+          sendResponse({ success: true })
+          return false
         case 'SELECT_PARENT':
           selectParent()
           sendResponse({ success: true })
@@ -1274,48 +1086,124 @@ export function App({ shadowRoot }: AppProps) {
           selectChild()
           sendResponse({ success: true })
           return false
+        case 'SELECT_ANCESTOR':
+          selectAncestorByOffset(message.ancestorOffset ?? 1)
+          sendResponse({ success: true })
+          return false
+        case 'SELECT_CHILD_AT': {
+          const curr = selectedElementRef.current
+          if (curr) {
+            const logicalChildren = getLogicalChildren(curr)
+            const child = logicalChildren[message.childIndex ?? 0]
+            if (child) {
+              selectElement(child, false)
+              flashBreadcrumbHud()
+            }
+          }
+          sendResponse({ success: true })
+          return false
+        }
+        case 'APPLY_INLINE_STYLE': {
+          const curr = selectedElementRef.current
+          if (curr && curr instanceof HTMLElement && message.property) {
+            let origMap = originalInlineStylesRef.current.get(curr)
+            if (!origMap) {
+              origMap = new Map()
+              originalInlineStylesRef.current.set(curr, origMap)
+            }
+            if (!origMap.has(message.property)) {
+              origMap.set(message.property, curr.style.getPropertyValue(message.property))
+            }
+            curr.style.setProperty(message.property, message.value || '')
+            const nextEdits = { ...(liveEditsRef.current.get(curr) || {}), [message.property]: message.value || '' }
+            liveEditsRef.current.set(curr, nextEdits)
+            sendElementInfo(curr)
+          }
+          sendResponse({ success: true })
+          return false
+        }
+        case 'RESET_INLINE_STYLES': {
+          const curr = selectedElementRef.current
+          if (curr && curr instanceof HTMLElement) {
+            const origMap = originalInlineStylesRef.current.get(curr)
+            if (origMap) {
+              origMap.forEach((origVal, prop) => {
+                if (origVal) curr.style.setProperty(prop, origVal)
+                else curr.style.removeProperty(prop)
+              })
+              originalInlineStylesRef.current.delete(curr)
+              liveEditsRef.current.delete(curr)
+              sendElementInfo(curr)
+            }
+          }
+          sendResponse({ success: true })
+          return false
+        }
+        case 'SCAN_DESIGN_SYSTEM': {
+          const report = scanPageDesignSystem()
+          chrome.runtime.sendMessage({ type: 'DESIGN_SYSTEM_SCANNED', payload: report }).catch(() => {})
+          sendResponse({ success: true, data: report })
+          return false
+        }
+        case 'SCAN_A11Y': {
+          const report = scanPageA11y()
+          setA11yIssues(report.issues)
+          chrome.runtime.sendMessage({ type: 'A11Y_SCANNED', payload: report }).catch(() => {})
+          sendResponse({ success: true, data: report })
+          return false
+        }
+        case 'TOGGLE_A11Y_PINS': {
+          const visible = Boolean(
+            message.payload &&
+              typeof message.payload === 'object' &&
+              'visible' in message.payload &&
+              (message.payload as { visible: boolean }).visible
+          )
+          if (visible && a11yIssues.length === 0) {
+            const report = scanPageA11y()
+            setA11yIssues(report.issues)
+          }
+          setShowA11yPins(visible)
+          sendResponse({ success: true })
+          return false
+        }
         case 'GET_HTML_ELEMENT_INFO': {
-          // 获取 html 元素信息作为默认显示
-          const htmlElement = document.documentElement
-          const htmlInfo = analyzeElement(htmlElement)
-          chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: htmlInfo })
+          sendDefaultHtmlInfo()
           sendResponse({ success: true })
           return false
         }
         case 'CLEAR_SELECTION': {
-          // 清除选中状态，恢复到 html 元素
-          setSelectedElement(null)
-          setHoveredElement(null)
-          originalElementRef.current = null
-          elementPathRef.current = []
-          pathIndexRef.current = -1
-          // 发送 html 元素信息
-          const htmlEl = document.documentElement
-          const defaultInfo = analyzeElement(htmlEl)
-          chrome.runtime.sendMessage({ type: 'ELEMENT_SELECTED', payload: defaultInfo })
+          clearSelection()
+          sendDefaultHtmlInfo()
           sendResponse({ success: true })
           return false
         }
         case 'LOCATE_ELEMENT': {
-          // 定位并高亮元素
           if (message.selector) {
             try {
-              const element = document.querySelector(message.selector)
+              let element = document.querySelector(message.selector)
+              if (!element) {
+                const deep = queryAllDeep(document, 1800)
+                element = deep.find((el) => {
+                  try {
+                    return el.matches(message.selector!)
+                  } catch {
+                    return false
+                  }
+                }) || null
+              }
               if (element) {
-                // 滚动到元素
+                if (locateShowTimerRef.current) clearTimeout(locateShowTimerRef.current)
+                if (locateClearTimerRef.current) clearTimeout(locateClearTimerRef.current)
                 element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-
-                // 等待滚动完成后再高亮（延迟确保滚动动画完成）
-                setTimeout(() => {
-                  // 临时高亮该元素 - 不选中，仅视觉高亮
+                locateShowTimerRef.current = setTimeout(() => {
+                  locateShowTimerRef.current = null
                   setHoveredElement(element)
-
-                  // 3秒后取消高亮
-                  setTimeout(() => {
+                  locateClearTimerRef.current = setTimeout(() => {
+                    locateClearTimerRef.current = null
                     setHoveredElement(null)
-                  }, 3000)
-                }, 500)
-
+                  }, 2600)
+                }, 400)
                 sendResponse({ success: true })
               } else {
                 sendResponse({ success: false, error: 'Element not found' })
@@ -1328,54 +1216,203 @@ export function App({ shadowRoot }: AppProps) {
           }
           return false
         }
+        default:
+          return false
       }
-      return false
     }
+
     chrome.runtime.onMessage.addListener(handleMessage)
     return () => chrome.runtime.onMessage.removeListener(handleMessage)
-  }, [handleDisable, selectParent, selectChild, setLocale, setTheme, setEnabled, selectElement])
+  }, [
+    selectParent,
+    selectChild,
+    selectAncestorByOffset,
+    selectElement,
+    sendElementInfo,
+    sendDefaultHtmlInfo,
+    clearSelection,
+    flashBreadcrumbHud,
+    resetLocalModes,
+    a11yIssues.length,
+    setLocale,
+    setTheme,
+    setShowQuickCard,
+  ])
 
   if (!isEnabled) return null
 
+  const hideOverlaysDuringCapture = isCapturing && !screenshotSettings.showGridOverlay
+
   return (
     <>
-      <Toolbar
-        theme={actualTheme}
-        t={t.toolbar}
-        onDisable={handleDisable}
-        onSelectParent={selectParent}
-        onSelectChild={selectChild}
-        canSelectParent={canSelectParent}
-        canSelectChild={canSelectChild}
-        isPaused={isPaused}
-        onTogglePause={handleTogglePause}
-        onToggleInspector={handleToggleInspector}
-        onToggleEyedropper={handleToggleEyedropper}
-        onToggleInspectAll={handleToggleInspectAll}
-        onToggleSearch={handleToggleSearch}
-        onToggleLayoutVisualizer={handleToggleLayoutVisualizer}
-        onScreenshot={handleScreenshot}
-        isInspectorActive={isInspectorActive}
-        isEyedropperActive={isEyedropperActive}
-        isInspectAllActive={isInspectAllActive}
-        isSearchActive={isSearchActive}
-        isLayoutVisualizerActive={isLayoutVisualizerActive}
-      />
-
-      {!isPaused && !isEyedropperActive && !isSearchActive && (
-        <ElementHighlight hoveredElement={hoveredElement} selectedElement={selectedElement} />
+      {shutterFlash && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: '#ffffff',
+            pointerEvents: 'none',
+            zIndex: 2147483647,
+            animation: 'gripper-shutter 240ms ease-out forwards',
+          }}
+        />
       )}
 
-      <Eyedropper isActive={isEyedropperActive} onColorPick={handleColorPick} onClose={() => { setIsEyedropperActive(false); toggleTool('inspector') }} />
-      <InspectAll isActive={isInspectAllActive} />
-      <GridFlexVisualizer isActive={isLayoutVisualizerActive} />
+      {!isCapturing && (
+        <Toolbar
+          theme={actualTheme}
+          t={t.toolbar}
+          onDisable={() => void handleDisable()}
+          onProgressiveEscape={handleProgressiveEscape}
+          onSelectParent={selectParent}
+          onSelectChild={selectChild}
+          hasSelectedElement={Boolean(selectedElement)}
+          canSelectParent={canSelectParent}
+          canSelectChild={canSelectChild}
+          isPaused={isPaused}
+          onTogglePause={handleTogglePause}
+          onToggleInspector={handleToggleInspector}
+          onToggleEyedropper={handleToggleEyedropper}
+          onToggleInspectAll={handleToggleInspectAll}
+          onToggleSearch={handleToggleSearch}
+          onToggleLayoutVisualizer={handleToggleLayoutVisualizer}
+          onScreenshot={handleScreenshot}
+          onToggleRegionScreenshot={handleToggleRegionScreenshot}
+          onFullPageScreenshot={() => void handleFullPageScreenshot()}
+          onToggleRulerGuides={() => setIsRulerGuidesActive((prev) => !prev)}
+          onToggleDesignOverlay={() => setIsDesignOverlayActive((prev) => !prev)}
+          onToggleShortcuts={() => setIsShortcutsOpen((prev) => !prev)}
+          onCopyForAi={() => handleCopyForAi()}
+          isInspectorActive={isInspectorActive}
+          isEyedropperActive={isEyedropperActive}
+          isInspectAllActive={isInspectAllActive}
+          isSearchActive={isSearchActive}
+          isLayoutVisualizerActive={isLayoutVisualizerActive}
+          isRegionScreenshotActive={isRegionCaptureActive}
+          isRulerGuidesActive={isRulerGuidesActive}
+          isDesignOverlayActive={isDesignOverlayActive}
+          isShortcutsOpen={isShortcutsOpen}
+        />
+      )}
+
+      {!isPaused &&
+        !isEyedropperActive &&
+        !isSearchActive &&
+        !isRegionCaptureActive &&
+        !hideOverlaysDuringCapture && (
+          <ElementHighlight hoveredElement={hoveredElement} selectedElement={selectedElement} />
+        )}
+
+      {/* Alt + 滚轮 / ↑↓ 实时层级面包屑 HUD */}
+      {!isCapturing && !isSearchActive && (
+        <BreadcrumbHud
+          visible={showBreadcrumbHud}
+          elementInfo={selectedInfo}
+          theme={actualTheme}
+          onSelectAncestor={selectAncestorByOffset}
+          onHoverChange={handleBreadcrumbHoverChange}
+        />
+      )}
+
+      {/* Figma 级悬浮速查卡（含 Copy for AI & 框架组件识别） */}
+      {!isCapturing &&
+        showQuickCard &&
+        !isQuickCardDismissed &&
+        !isPaused &&
+        !isEyedropperActive &&
+        !isRegionCaptureActive &&
+        !isShortcutsOpen &&
+        selectedElement &&
+        selectedInfo && (
+          <QuickInspectorCard
+            elementInfo={selectedInfo}
+            anchorRect={selectedAnchorRect}
+            theme={actualTheme}
+            locale={locale}
+            liveEdits={selectedLiveEdits}
+            aiMode={aiMode}
+            onAiModeChange={setAiMode}
+            onCopyForAi={handleCopyForAi}
+            t={t.quickCard}
+            onClose={() => setIsQuickCardDismissed(true)}
+            onOpenSidePanel={handleOpenSidePanel}
+            onScreenshot={handleScreenshot}
+            onCopySuccess={(msg, swatch) => showToast({ message: msg, colorSwatch: swatch })}
+          />
+        )}
+
+      <Eyedropper
+        isActive={isEyedropperActive && !isCapturing}
+        t={t.tips}
+        onColorPick={handleColorPick}
+        onClose={() => {
+          setIsEyedropperActive(false)
+          setIsInspectorActive(true)
+        }}
+      />
+
+      <InspectAll isActive={isInspectAllActive && !hideOverlaysDuringCapture} />
+      <GridFlexVisualizer isActive={isLayoutVisualizerActive && !hideOverlaysDuringCapture} />
+
+      <RulerGuides
+        isActive={isRulerGuidesActive && !isCapturing}
+        theme={actualTheme}
+        selectedElement={selectedElement}
+        t={t.ruler}
+      />
+
+      <DesignOverlay
+        isActive={isDesignOverlayActive && !isCapturing}
+        theme={actualTheme}
+        selectedElement={selectedElement}
+        t={t.designOverlay}
+        onClose={() => setIsDesignOverlayActive(false)}
+      />
+
+      <A11yOverlay
+        visible={showA11yPins && !isCapturing}
+        issues={a11yIssues}
+        onSelectElement={(el) => selectElement(el, false)}
+      />
+
       <ElementSearch
-        isActive={isSearchActive}
-        onClose={() => setIsSearchActive(false)}
+        isActive={isSearchActive && !isCapturing}
+        onClose={() => {
+          setIsSearchActive(false)
+          setIsInspectorActive(true)
+        }}
         onSelectElement={handleSearchSelect}
         theme={actualTheme}
         locale={locale}
       />
+
+      <RegionCapture
+        isActive={isRegionCaptureActive && !isCapturing}
+        hint={t.screenshot.regionHint}
+        onCapture={handleRegionCaptured}
+        onCancel={() => {
+          setIsRegionCaptureActive(false)
+          setIsInspectorActive(true)
+        }}
+      />
+
+      <ShortcutsModal
+        isOpen={isShortcutsOpen}
+        theme={actualTheme}
+        t={t}
+        onClose={() => setIsShortcutsOpen(false)}
+      />
+
+      {!isCapturing && (
+        <Toast
+          toast={toast}
+          theme={actualTheme}
+          t={t.screenshot}
+          onDismiss={() => setToast(null)}
+          onCopyImage={handleCopyScreenshotImage}
+          onDownloadImage={handleDownloadScreenshotImage}
+        />
+      )}
     </>
   )
 }

@@ -10,7 +10,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.dev";
+const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.isboyjc.com";
 
 export async function generateMetadata({
   params,
@@ -21,11 +21,11 @@ export async function generateMetadata({
   const isZh = locale === "zh";
 
   const title = isZh
-    ? "Gripper - 为设计师打造的开发工具"
-    : "Gripper - DevTools for Designers";
+    ? "Gripper - 面向设计师、前端与 AI 编程的浏览器审查利器"
+    : "Gripper - Precision DevTools for Designers, Frontend & AI Coding";
   const description = isZh
-    ? "一款为开发者和设计师设计的强大浏览器扩展。轻松检查元素、拾取颜色、分析排版、截取屏幕截图和导出资源。"
-    : "A powerful browser extension designed for developers and designers. Inspect elements, pick colors, analyze typography, capture screenshots, and export assets with ease.";
+    ? "Figma 级红线测距、Copy for AI 框架源码定位、全站 Design System 提取、Figma 叠图与像素标尺、WCAG 无障碍体检与整页长截图——按需注入零负担。"
+    : "Inspect, verify, and ship pixel-perfect UI in your browser. Redline spacing, Copy for AI with React/Vue/Svelte source paths, full-page Design System & WCAG A11y audit, Figma overlay, pixel rulers, and full-page capture.";
 
   return {
     metadataBase: new URL(baseUrl),
@@ -40,20 +40,32 @@ export async function generateMetadata({
           "开发工具",
           "设计师工具",
           "元素检查器",
-          "颜色拾取器",
-          "截图工具",
+          "红线测量",
+          "Copy for AI",
+          "Design System 提取",
+          "Figma 叠图比对",
+          "无障碍体检 A11y",
+          "整页长截图",
+          "Tailwind CSS",
           "Chrome扩展",
           "Firefox扩展",
+          "Edge扩展",
         ]
       : [
           "browser extension",
           "devtools",
           "designer tools",
           "element inspector",
-          "color picker",
-          "screenshot tool",
+          "redline spacing",
+          "copy for ai",
+          "design system extractor",
+          "figma design overlay",
+          "accessibility audit",
+          "full page screenshot",
+          "tailwind css inspector",
           "chrome extension",
           "firefox extension",
+          "edge extension",
         ],
     authors: [{ name: "isboyjc", url: "https://github.com/isboyjc" }],
     creator: "isboyjc",
@@ -86,9 +98,9 @@ export async function generateMetadata({
       description,
       images: [
         {
-          url: "/og-image.png",
-          width: 1200,
-          height: 630,
+          url: "/screenshots/inspector-demo.png",
+          width: 1280,
+          height: 800,
           alt: title,
         },
       ],
@@ -98,7 +110,7 @@ export async function generateMetadata({
       title,
       description,
       creator: "@isboyjc",
-      images: ["/og-image.png"],
+      images: ["/screenshots/inspector-demo.png"],
     },
     alternates: {
       canonical: `/${locale}`,
@@ -120,7 +132,7 @@ export default async function LocaleLayout({
 }) {
   const { locale } = await params;
 
-  if (!routing.locales.includes(locale as any)) {
+  if (!routing.locales.includes(locale as (typeof routing.locales)[number])) {
     notFound();
   }
 
@@ -129,13 +141,13 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
       </head>
-      <body>
+      <body className="min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

@@ -22,44 +22,52 @@
 
 ---
 
-## ✨ Features
+## ✨ Features (v2.0)
 
 | Feature | Description |
 |---------|-------------|
-| 🎯 **Element Inspector** | Click any element to view CSS properties, dimensions, and computed styles |
-| 🎨 **Color Picker** | Pick any color from the page with magnified preview and auto-copy to clipboard |
-| 📸 **Screenshot Tool** | Capture element screenshots with customizable watermark, timestamp, and grid overlay |
-| 🔤 **Typography Analysis** | Analyze fonts, sizes, weights, line heights, and letter spacing |
-| 📐 **Box Model Viewer** | Visualize margin, border, padding, and content with interactive display |
-| 📦 **Asset Export** | Export images, SVGs, and other assets directly with one click |
-| 🔍 **Element Search** | Search elements by tag, class, or ID with keyboard navigation |
-| 📋 **Side Panel** | View detailed element information in browser side panel |
-| ⌨️ **Keyboard Shortcuts** | Boost productivity with intuitive shortcuts for all actions |
-| 🌙 **Dark/Light Theme** | System preference detection with manual toggle support |
-| 🌍 **Internationalization** | Full support for English and Chinese (中文) |
-| 🔒 **Per-Tab State** | Independent extension state for each browser tab |
+| 🤖 **Copy for AI + Framework Locator** | Detect React / Vue / Svelte / Astro component stacks & dev source paths; copy localized `Rebuild / Fix / Spec` Markdown prompts (`Shift+A`) with live preview & Live Edit CSS diffs |
+| 🎨 **Full-Page Design System & Lint** | Extract color roles, typography scale, radii, spacing & shadows; run consistency checks and export to `Tailwind v4`, `CSS Vars`, `W3C JSON`, or `DESIGN.md` |
+| 🖼️ **Figma Design Overlay** | Paste (`Cmd/Ctrl+V`) or drop mockups for Normal / Difference / Split pixel comparison with `10%–250%` responsive scaling, `Fit View`, `Match Element`, 1px nudging & click-through lock (`Shift+D`) |
+| 📏 **Pixel Rulers & Draggable Guides** | Retina canvas rulers with `Shift` 8px grid & 4px element-edge snapping plus adjacent guide distance pills (`Shift+M`) |
+| ♿ **One-Click A11y Audit** | 8 automated WCAG 2.1/2.2 checks across Light & open Shadow DOM, clickable `#1 #2` page pins, and single-issue AI fix prompts |
+| 📸 **Element, Region & Full-Page Capture** | `@2x` Retina element (`C`), custom region (`Shift+C`), and full-page scroll stitching (`Shift+S`) with SPA container support & 3-layer fixed header/footer deduplication |
+| 🎯 **Redline Inspector & Shadow DOM** | Live sibling & parent-child redlines, Floating Quick Card, `Alt+Scroll` breadcrumb traversal, and open Shadow DOM piercing (`V`) |
+| 💧 **60fps Canvas Eyedropper** | 21×21 pixel loupe with `Tab/Space` format cycling (`HEX`, `RGB`, `HSL`, `OKLCH`, `Tailwind`), color history & native system picker (`I`) |
+| 📐 **Grid / Flex, X-Ray & Live Edit** | Visualize CSS Grid/Flex tracks (`G`), X-Ray all spacing (`A`), deep element search (`F`), and live inline style editing with diff export |
+| 📦 **Real Fonts & Smart Asset ZIP** | Detect real loaded Webfonts & `@font-face` downloads; export SVGs as JSX / Data URI / PNG; unwrap Next/Nuxt originals and batch-download ZIP |
+| ⚡ **Zero Idle Footprint** | Dynamically injected via `chrome.scripting` only when activated — 0 KB overhead on idle tabs |
+| 🌍 **Cross-Browser & Bilingual** | Native Chrome, Edge & Firefox 128+ support, Dark/Light/System themes, and full EN & 简体中文 parity |
 
 ## ⌨️ Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
+| `Alt+Shift+G` | Toggle Gripper globally on current tab |
 | `V` | Toggle Inspector Mode |
-| `I` | Color Picker (Eyedropper) |
-| `F` | Element Search |
-| `S` | Toggle Side Panel |
-| `A` | Inspect All Elements |
-| `↑` | Select Parent Element |
-| `↓` | Select Child Element |
-| `P` | Pause/Resume |
-| `Esc` | Close Extension |
+| `Shift+A` | Copy AI Context Prompt (`Rebuild / Fix / Spec`) |
+| `Shift+D` | Toggle Figma Design Overlay |
+| `Shift+M` | Toggle Pixel Rulers & Guides |
+| `I` | Color Picker (`Tab`/`Space` cycles format) |
+| `C` | Element / Viewport Screenshot |
+| `Shift+C` | Region Screenshot |
+| `Shift+S` | Full-Page Scroll Capture |
+| `G` | Grid / Flexbox Visualizer |
+| `A` | X-Ray Inspect All |
+| `F` | Deep Element Search |
+| `S` | Open Native Side Panel (`Element / Design / A11y`) |
+| `Alt+Scroll` / `↑` `↓` | Traverse Parent / Child DOM nodes |
+| `P` | Pause / Resume |
+| `?` | Keyboard Shortcuts Cheatsheet |
+| `Esc` | Progressive Cancel / Close Gripper |
 
 ## 📦 Installation
 
 ### From Browser Store
 
-- **Chrome Web Store**: Coming soon
-- **Firefox Add-ons**: Coming soon
-- **Edge Add-ons**: Coming soon
+- **Chrome Web Store**: [Install for Chrome](https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb)
+- **Microsoft Edge Add-ons**: [Install for Edge](https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn)
+- **Firefox Add-ons (AMO)**: [Install for Firefox 128+](https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers)
 
 ### Manual Installation
 

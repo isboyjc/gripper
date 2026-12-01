@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
-import { ColorSwatch } from '@/content/ui/SidePanel/components/ColorSwatch'
+import { ColorSwatch } from '@/sidepanel/components/ColorSwatch'
 
 describe('ColorSwatch', () => {
   it('应该渲染颜色色块', () => {

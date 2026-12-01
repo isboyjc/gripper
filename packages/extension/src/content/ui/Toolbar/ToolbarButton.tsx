@@ -8,11 +8,12 @@ interface ToolbarButtonProps {
   isActive?: boolean
   onClick: () => void
   disabled?: boolean
+  tooltipPlacement?: 'top' | 'bottom'
   t: I18nMessages['toolbar']
 }
 
 /**
- * 工具栏按钮组件 - 带 Tooltip
+ * 工具栏按钮组件（完整 aria-label + 键盘焦点提示 + 自动方向 Tooltip）
  */
 export function ToolbarButton({
   tool,
@@ -20,6 +21,7 @@ export function ToolbarButton({
   isActive = false,
   onClick,
   disabled = false,
+  tooltipPlacement = 'top',
   t,
 }: ToolbarButtonProps) {
   const Icon = tool.icon
@@ -28,8 +30,8 @@ export function ToolbarButton({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const timeoutRef = useRef<number | undefined>(undefined)
 
-  // 获取翻译后的标签
   const label = t[tool.label as keyof typeof t] || tool.label
+  const ariaLabel = tool.shortcut ? `${label} (${tool.shortcut})` : label
 
   const getColor = () => {
     if (disabled) return isDark ? '#71717a' : '#a1a1aa'
@@ -38,7 +40,7 @@ export function ToolbarButton({
   }
 
   const getBgColor = () => {
-    if (isActive) return isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)'
+    if (isActive) return isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)'
     return 'transparent'
   }
 
@@ -55,13 +57,13 @@ export function ToolbarButton({
     transition: 'all 120ms ease',
     border: 'none',
     cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.5 : 1,
+    opacity: disabled ? 0.45 : 1,
     flexShrink: 0,
   }
 
   const indicatorStyle: React.CSSProperties = {
     position: 'absolute',
-    bottom: '4px',
+    bottom: '3px',
     left: '50%',
     transform: 'translateX(-50%)',
     width: '4px',
@@ -71,7 +73,7 @@ export function ToolbarButton({
   }
 
   const handleMouseEnter = () => {
-    timeoutRef.current = window.setTimeout(() => setShowTooltip(true), 400)
+    timeoutRef.current = window.setTimeout(() => setShowTooltip(true), 280)
   }
 
   const handleMouseLeave = () => {
@@ -85,6 +87,8 @@ export function ToolbarButton({
     }
   }, [])
 
+  const isBottom = tooltipPlacement === 'bottom'
+
   return (
     <div style={{ position: 'relative' }}>
       <button
@@ -93,11 +97,16 @@ export function ToolbarButton({
         style={buttonStyle}
         onClick={onClick}
         disabled={disabled}
+        aria-label={ariaLabel}
         aria-pressed={tool.toggle ? isActive : undefined}
+        onFocus={() => setShowTooltip(true)}
+        onBlur={() => setShowTooltip(false)}
         onMouseEnter={(e) => {
           handleMouseEnter()
           if (!disabled && !isActive) {
-            e.currentTarget.style.backgroundColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)'
+            e.currentTarget.style.backgroundColor = isDark
+              ? 'rgba(255, 255, 255, 0.1)'
+              : 'rgba(0, 0, 0, 0.06)'
             e.currentTarget.style.color = isDark ? '#ffffff' : '#09090b'
           }
         }}
@@ -109,62 +118,46 @@ export function ToolbarButton({
           }
         }}
       >
-        <Icon size={17} />
+        <Icon size={16} />
         {isActive && tool.toggle && <span style={indicatorStyle} />}
       </button>
 
-      {/* Tooltip */}
       {showTooltip && (
         <div
           style={{
             position: 'absolute',
-            bottom: '100%',
+            ...(isBottom ? { top: '100%', marginTop: '10px' } : { bottom: '100%', marginBottom: '10px' }),
             left: '50%',
             transform: 'translateX(-50%)',
-            marginBottom: '10px',
-            padding: '6px 10px',
+            padding: '5px 9px',
             backgroundColor: isDark ? '#27272a' : '#18181b',
             color: '#fff',
-            fontSize: '12px',
+            fontSize: '11.5px',
             fontWeight: 500,
             borderRadius: '6px',
             whiteSpace: 'nowrap',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
             zIndex: 2147483647,
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: '7px',
             pointerEvents: 'none',
           }}
         >
-          {label}
+          <span>{label}</span>
           {tool.shortcut && (
             <kbd
               style={{
-                padding: '2px 6px',
-                backgroundColor: 'rgba(255,255,255,0.15)',
+                padding: '1px 5px',
+                backgroundColor: 'rgba(255,255,255,0.16)',
                 borderRadius: '4px',
-                fontSize: '11px',
+                fontSize: '10.5px',
                 fontFamily: 'ui-monospace, monospace',
               }}
             >
               {tool.shortcut}
             </kbd>
           )}
-          {/* 箭头 */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '-4px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: 0,
-              height: 0,
-              borderLeft: '5px solid transparent',
-              borderRight: '5px solid transparent',
-              borderTop: `5px solid ${isDark ? '#27272a' : '#18181b'}`,
-            }}
-          />
         </div>
       )}
     </div>

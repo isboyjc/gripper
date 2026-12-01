@@ -18,12 +18,13 @@ export function LanguageToggle() {
 
   return (
     <button
+      type="button"
       onClick={toggleLanguage}
-      className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border/70 bg-surface/70 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-border-strong hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inspect/50"
       aria-label="Toggle language"
     >
-      <Languages className="h-4 w-4" />
-      <span>{currentLocale === "en" ? "中文" : "English"}</span>
+      <Languages className="h-3.5 w-3.5" />
+      <span>{currentLocale === "en" ? "中文" : "EN"}</span>
     </button>
   );
 }

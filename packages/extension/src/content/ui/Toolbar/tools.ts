@@ -6,8 +6,13 @@ import {
   Search,
   Pipette,
   Camera,
+  Crop,
+  GalleryVertical,
   Grid3x3,
+  Ruler,
+  Blend,
   PanelRight,
+  Keyboard,
   Pause,
   Play,
   Power,
@@ -16,7 +21,7 @@ import {
 import type { Tool, ToolId } from '@/types'
 
 /**
- * 工具配置列表
+ * 工具栏完整配置（支持元素截图 + 框选截图 + 快捷键速查）
  */
 export const tools: Tool[] = [
   // 导航组
@@ -39,7 +44,7 @@ export const tools: Tool[] = [
   {
     id: 'inspector',
     label: 'inspector',
-    icon: Pointer,  // 审查元素使用 pointer 图标
+    icon: Pointer,
     shortcut: 'V',
     toggle: true,
     group: 'tools',
@@ -47,7 +52,7 @@ export const tools: Tool[] = [
   {
     id: 'inspect-all',
     label: 'inspectAll',
-    icon: Hand,  // 全局审查使用 hand 图标
+    icon: Hand,
     shortcut: 'A',
     toggle: true,
     group: 'tools',
@@ -76,10 +81,41 @@ export const tools: Tool[] = [
     group: 'tools',
   },
   {
+    id: 'region-screenshot',
+    label: 'regionScreenshot',
+    icon: Crop,
+    shortcut: 'Shift+C',
+    toggle: true,
+    group: 'tools',
+  },
+  {
+    id: 'full-screenshot',
+    label: 'fullScreenshot',
+    icon: GalleryVertical,
+    shortcut: 'Shift+S',
+    group: 'tools',
+  },
+  {
     id: 'layout-visualizer',
     label: 'layoutVisualizer',
     icon: Grid3x3,
     shortcut: 'G',
+    toggle: true,
+    group: 'tools',
+  },
+  {
+    id: 'ruler-guides',
+    label: 'rulerGuides',
+    icon: Ruler,
+    shortcut: 'Shift+M',
+    toggle: true,
+    group: 'tools',
+  },
+  {
+    id: 'design-overlay',
+    label: 'designOverlay',
+    icon: Blend,
+    shortcut: 'Shift+D',
     toggle: true,
     group: 'tools',
   },
@@ -90,6 +126,14 @@ export const tools: Tool[] = [
     label: 'sidepanel',
     icon: PanelRight,
     shortcut: 'S',
+    group: 'view',
+  },
+  {
+    id: 'shortcuts',
+    label: 'shortcuts',
+    icon: Keyboard,
+    shortcut: '?',
+    toggle: true,
     group: 'view',
   },
 
@@ -112,14 +156,10 @@ export const tools: Tool[] = [
     id: 'power',
     label: 'close',
     icon: Power,
-    shortcut: 'Escape',
+    shortcut: 'Esc',
     group: 'control',
   },
 ]
-
-export function getToolById(id: ToolId): Tool | undefined {
-  return tools.find((tool) => tool.id === id)
-}
 
 export function getToolsByGroup(group: Tool['group']): Tool[] {
   return tools.filter((tool) => tool.group === group)
@@ -127,4 +167,8 @@ export function getToolsByGroup(group: Tool['group']): Tool[] {
 
 export function getPausePlayIcon(isPaused: boolean) {
   return isPaused ? Play : Pause
+}
+
+export function getToolById(id: ToolId): Tool | undefined {
+  return tools.find((tool) => tool.id === id)
 }

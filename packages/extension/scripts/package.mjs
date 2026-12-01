@@ -29,14 +29,18 @@ async function getAllFiles(dir, baseDir = dir) {
   const entries = await readdir(dir, { withFileTypes: true })
 
   for (const entry of entries) {
+    // Skip macOS/Windows metadata files and unused source SVG icons
+    if (entry.name === '.DS_Store' || entry.name === 'Thumbs.db') continue
     const fullPath = join(dir, entry.name)
     if (entry.isDirectory()) {
       const subFiles = await getAllFiles(fullPath, baseDir)
       files.push(...subFiles)
     } else {
+      const rel = relative(baseDir, fullPath)
+      if (rel.startsWith('icons/') && rel.endsWith('.svg')) continue
       files.push({
         path: fullPath,
-        relativePath: relative(baseDir, fullPath),
+        relativePath: rel,
       })
     }
   }

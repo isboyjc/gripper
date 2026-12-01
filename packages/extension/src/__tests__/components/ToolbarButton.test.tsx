@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { ToolbarButton } from '@/content/ui/Toolbar/ToolbarButton'
 import { MousePointer2 } from 'lucide-react'
 import type { Tool } from '@/types'
-import type { I18nMessages } from '@/i18n'
+import { getMessages } from '@/i18n'
 
 const mockTool: Tool = {
   id: 'inspector',
@@ -14,22 +14,7 @@ const mockTool: Tool = {
   group: 'tools',
 }
 
-const mockT: I18nMessages['toolbar'] = {
-  selectParent: 'Select Parent',
-  selectChild: 'Select Child',
-  inspector: 'Inspector',
-  inspectAll: 'Inspect All',
-  search: 'Find Element',
-  eyedropper: 'Color Picker',
-  screenshot: 'Screenshot',
-  layoutVisualizer: 'Grid/Flex',
-  sidepanel: 'Side Panel',
-  pause: 'Pause',
-  resume: 'Resume',
-  minimize: 'Minimize',
-  expand: 'Expand',
-  close: 'Close',
-}
+const mockT = getMessages('en').toolbar
 
 describe('ToolbarButton', () => {
   it('应该正确渲染按钮', () => {

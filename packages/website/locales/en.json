@@ -1,108 +1,308 @@
 {
+  "nav": {
+    "demo": "Live Demo",
+    "showcase": "Preview",
+    "features": "Features",
+    "shortcuts": "Shortcuts",
+    "installation": "Install",
+    "installNow": "Get Gripper",
+    "github": "GitHub"
+  },
   "hero": {
-    "title": "Gripper",
-    "subtitle": "DevTools for Designers",
-    "description": "A powerful browser extension designed for developers and designers. Inspect elements, pick colors, analyze typography, capture screenshots, and export assets with ease.",
-    "downloadChrome": "Download for Chrome",
-    "downloadFirefox": "Download for Firefox",
-    "downloadEdge": "Download for Edge",
-    "comingSoon": "Coming Soon",
-    "viewOnGitHub": "View on GitHub"
+    "badge": "v2.0 · Zero Idle Footprint · Chrome, Edge & Firefox",
+    "eyebrow": "DevTools for Designers, Frontend & AI Coding",
+    "titleLine1": "Inspect, verify & ship",
+    "titleLine2": "pixel-perfect UI.",
+    "description": "Measure Figma-style redlines, copy AI-ready component prompts with React/Vue/Svelte source paths, extract full-page Design Systems, overlay Figma mockups, audit WCAG accessibility, and capture full-page screenshots — loaded on demand with zero idle footprint.",
+    "downloadChrome": "Add to Chrome",
+    "downloadFirefox": "Add to Firefox",
+    "downloadEdge": "Add to Edge",
+    "alsoAvailable": "Also available for",
+    "viewOnGitHub": "Star on GitHub",
+    "trust": {
+      "zeroFootprint": "On-Demand Injection · 0 Idle RAM",
+      "shadowDom": "Shadow DOM Isolated & Piercing",
+      "local": "100% Local & Private",
+      "openSource": "Free & MIT Licensed"
+    }
+  },
+  "playground": {
+    "badge": "Interactive Sandbox — Try v2.0 right here",
+    "hintInspector": "Click any card or button to lock selection, hover another node for live redlines, or copy Tailwind / AI Prompts in the side panel.",
+    "hintXray": "X-Ray mode reveals every visible node's bounding box, dimensions, and sibling spacing at once.",
+    "hintLayout": "Grid & Flex overlay highlights CSS Grid columns/gaps and Flex direction axes across the canvas.",
+    "hintEyedropper": "Move over the canvas to inspect pixel colors with the magnifier, then click to copy HEX, RGB, or OKLCH.",
+    "copiedColor": "Copied to clipboard",
+    "modes": {
+      "inspector": "Inspector",
+      "xray": "Inspect All",
+      "layout": "Grid / Flex",
+      "eyedropper": "Color Picker"
+    },
+    "canvas": {
+      "brand": "Acme Studio",
+      "navItems": ["Overview", "Design System", "Tokens"],
+      "statusBadge": "Design Review · v2.0",
+      "headline": "Build interfaces with surgical precision",
+      "subcopy": "Live DOM measurements, Figma overlay diff, Design System tokens, and AI-ready prompts without opening heavy DevTools.",
+      "primaryBtn": "Start Inspecting",
+      "secondaryBtn": "View Docs",
+      "card1Title": "Spacing & Redlines",
+      "card1Value": "16px",
+      "card1Meta": "Exact distance between sibling nodes",
+      "card2Title": "Typography Scale",
+      "card2Value": "32px / 700",
+      "card2Meta": "Plus Jakarta · Tracking -0.03em"
+    },
+    "panel": {
+      "title": "Gripper",
+      "selected": "Selected Node",
+      "aiRebuild": "Rebuild",
+      "aiFix": "Fix",
+      "aiSpec": "Spec",
+      "copyPrompt": "Copy Prompt",
+      "promptCopied": "Copied",
+      "boxModel": "Box Model",
+      "css": "CSS & Tailwind",
+      "colors": "Colors",
+      "typography": "Typography",
+      "copyCss": "Copy CSS",
+      "copyTailwind": "Copy TW",
+      "copied": "Copied",
+      "copySelector": "Copy selector",
+      "typeSample": "AaBbCcDdEeFf"
+    }
+  },
+  "showcase": {
+    "eyebrow": "In the Wild",
+    "title": "Works seamlessly on any live website",
+    "subtitle": "Zero page style interference and zero idle overhead. Gripper dynamically injects into an isolated Shadow DOM only when you activate it.",
+    "tabs": {
+      "inspector": {
+        "label": "Redline Inspector & Native Side Panel",
+        "caption": "Lock onto any heading or component to reveal viewport margins, element-to-element redlines, interactive Box Model, Tailwind classes, live style edits, and AI Prompts in the native Side Panel.",
+        "highlights": [
+          "Live px distances between selected & hovered elements (including parent-child padding)",
+          "Three-tab Side Panel: Element / Design System / WCAG A11y Audit",
+          "One-click Copy Prompt, Tailwind v4 classes, computed CSS & Live Edit diffs"
+        ]
+      },
+      "xray": {
+        "label": "X-Ray Mode & Smart Asset Extractor",
+        "caption": "Inspect the entire page structure at a glance with automatic spacing gaps, real Webfont detection & download, and filtered Image / SVG / Video batch ZIP exports.",
+        "highlights": [
+          "Auto-detected sibling & parent-child spacing gaps across the page",
+          "Real loaded Webfont status & @font-face downloads with multilingual previews",
+          "SVG to JSX / Data URI / PNG export + Next.js & Nuxt original image unwrapping"
+        ]
+      }
+    }
   },
   "features": {
-    "title": "Powerful Features",
-    "subtitle": "Everything you need for design inspection and development",
-    "inspector": {
-      "title": "Element Inspector",
-      "description": "Click any element to view CSS properties, dimensions, and computed styles with detailed information"
+    "eyebrow": "v2.0 Capabilities",
+    "title": "Everything for visual QA, design handoff & AI coding",
+    "subtitle": "Replace scattered color pickers, screenshot extensions, pixel overlays, and manual DevTools copying with one razor-sharp toolkit.",
+    "aiContext": {
+      "tag": "AI Workflow",
+      "title": "Copy for AI + Framework Source Locator",
+      "description": "Detect React, Vue, Svelte, and Astro component stacks with exact source file & line numbers. Switch between Rebuild, Fix, and Spec modes, preview the rendered Markdown prompt live on hover, and bundle Live Edit CSS diffs in one click."
+    },
+    "designSystem": {
+      "tag": "Tokens & Lint",
+      "title": "Full-Page Design System & Lint",
+      "description": "Extract semantic color roles, typography scale, border radii, spacing grid, and shadows across the whole page. Spot near-duplicate colors or contrast issues, and export to Tailwind v4, CSS Vars, W3C JSON, or bilingual DESIGN.md."
+    },
+    "designOverlay": {
+      "tag": "Pixel Diff",
+      "title": "Figma Design Overlay & Responsive Fit",
+      "description": "Paste directly from Figma (Cmd/Ctrl+V) or drop PNG/SVG mockups. Compare with Normal, native mix-blend-mode Difference, or interactive Split wipe; freely scale 10%–250%, Fit View, Match Selected Element, nudge 1px with arrows, and Lock click-through."
+    },
+    "inspectorRulers": {
+      "tag": "Precision",
+      "title": "Redlines, Open Shadow DOM & Pixel Rulers",
+      "description": "Click to lock any node — even inside Web Components Shadow DOM — measure sibling & parent-child redlines, step up/down with Alt+Scroll breadcrumbs, and pull Retina ruler guides with 8px grid & 4px element-edge snapping."
+    },
+    "a11yAudit": {
+      "tag": "WCAG 2.1 / 2.2",
+      "title": "One-Click Accessibility Audit",
+      "description": "Run 8 automated WCAG checks (contrast, alt text, icon buttons, form labels, heading order, 24px tap targets, landmarks & focus) across Light and Shadow DOM. Toggle clickable #1 #2 page pins and copy localized AI fix prompts."
+    },
+    "captureSuite": {
+      "tag": "Capture",
+      "title": "Element, Region & Full-Page Scroll Capture",
+      "description": "Capture crisp @2x element snapshots, drag custom regions, or stitch full-page scrolling captures — including SPA internal scroll containers — with 3-layer fixed header/footer deduplication and optional branded watermarks."
     },
     "colorPicker": {
-      "title": "Color Picker",
-      "description": "Pick any color from the page with magnified preview and auto-copy to clipboard for easy use"
+      "title": "60fps Canvas Eyedropper & OKLCH",
+      "description": "21×21 pixel loupe with Tab/Space cycling across HEX, RGB, HSL, OKLCH & nearest Tailwind shades, plus picked history and native system picker."
     },
-    "screenshot": {
-      "title": "Screenshot Tool",
-      "description": "Capture element screenshots with customizable watermark, timestamp, and grid overlay options"
+    "layoutXray": {
+      "title": "Grid / Flex & X-Ray Overlay",
+      "description": "Visualize CSS Grid tracks, Flexbox axes, gaps, and full-page bounding boxes & spacing dimensions simultaneously."
     },
-    "typography": {
-      "title": "Typography Analysis",
-      "description": "Analyze fonts, sizes, weights, line heights, and letter spacing with comprehensive details"
+    "assetsFonts": {
+      "title": "Typography & Smart Asset ZIP",
+      "description": "Inspect real loaded Webfonts, download @font-face files, copy inline SVGs as JSX/PNG, and batch-export Next/Nuxt original assets as ZIP."
     },
-    "boxModel": {
-      "title": "Box Model Viewer",
-      "description": "Visualize margin, border, padding, and content with interactive display and measurements"
+    "searchLiveEdit": {
+      "title": "Deep Search & Live Style Edit",
+      "description": "Search across Light & Shadow DOM by selector, tag, or class, and tweak padding, colors, or font sizes live with instant diff copy."
     },
-    "assetExport": {
-      "title": "Asset Export",
-      "description": "Export images, SVGs, and other assets directly with one click for quick downloads"
-    },
-    "elementSearch": {
-      "title": "Element Search",
-      "description": "Search elements by tag, class, or ID with keyboard navigation for fast access"
-    },
-    "sidePanel": {
-      "title": "Side Panel",
-      "description": "View detailed element information in browser side panel with organized sections"
-    },
-    "shortcuts": {
-      "title": "Keyboard Shortcuts",
-      "description": "Boost productivity with intuitive shortcuts for all actions and quick access"
-    },
-    "darkMode": {
-      "title": "Dark/Light Theme",
-      "description": "System preference detection with manual toggle support for comfortable viewing"
-    },
-    "i18n": {
-      "title": "Internationalization",
-      "description": "Full support for English and Chinese (中文) with easy language switching"
-    },
-    "perTab": {
-      "title": "Per-Tab State",
-      "description": "Independent extension state for each browser tab for better workflow management"
+    "highlights": {
+      "zeroFootprint": {
+        "title": "Zero Idle Footprint",
+        "description": "Dynamically injected via chrome.scripting only when enabled — 0 KB on idle tabs."
+      },
+      "shadowDom": {
+        "title": "Shadow DOM Isolated & Deep",
+        "description": "Zero CSS leakage into host pages while piercing open Web Components."
+      },
+      "themes": {
+        "title": "Adaptive Dark & Light",
+        "description": "Follows OS appearance or switches manually across toolbar, popup & panel."
+      },
+      "i18n": {
+        "title": "Full EN & 简体中文 Parity",
+        "description": "Both UI and exported AI Prompts, DESIGN.md & A11y reports follow your language."
+      }
     }
   },
   "shortcuts": {
-    "title": "Keyboard Shortcuts",
-    "subtitle": "Boost your productivity with intuitive keyboard shortcuts",
-    "inspector": "Toggle Inspector Mode",
-    "colorPicker": "Color Picker (Eyedropper)",
-    "search": "Element Search",
-    "sidePanel": "Toggle Side Panel",
-    "inspectAll": "Inspect All Elements",
-    "selectParent": "Select Parent Element",
-    "selectChild": "Select Child Element",
-    "pause": "Pause/Resume",
-    "close": "Close Extension"
+    "eyebrow": "Keyboard-First",
+    "title": "Fly through inspections without leaving your keyboard",
+    "subtitle": "Press any shortcut key right now — or click a keycap — to preview its action. Designed to avoid browser & Vimium collisions.",
+    "liveHint": "Try pressing a key on your keyboard",
+    "groups": {
+      "tools": "Inspect, AI & Visual QA",
+      "navigation": "Capture, DOM & Panel",
+      "control": "Session Control"
+    },
+    "items": {
+      "inspector": {
+        "label": "Toggle Inspector",
+        "detail": "Hover to highlight bounding boxes (including Shadow DOM), click to lock redlines."
+      },
+      "copyForAi": {
+        "label": "Copy AI Prompt",
+        "detail": "Copy structured Rebuild / Fix / Spec Markdown context with framework source path & Live Edit diff."
+      },
+      "designOverlay": {
+        "label": "Design Overlay",
+        "detail": "Paste or drop a Figma mockup for Normal, Difference, or Split pixel comparison."
+      },
+      "rulerGuides": {
+        "label": "Ruler & Guides",
+        "detail": "Toggle Retina top/left pixel rulers and drag snapping alignment guides."
+      },
+      "colorPicker": {
+        "label": "Color Eyedropper",
+        "detail": "Launch the 60fps 21×21 pixel loupe; press Tab/Space to cycle HEX, RGB, HSL, OKLCH & Tailwind."
+      },
+      "layout": {
+        "label": "Grid / Flex Overlay",
+        "detail": "Highlight all CSS Grid tracks and Flexbox axes with live gap annotations."
+      },
+      "inspectAll": {
+        "label": "X-Ray Inspect All",
+        "detail": "Overlay wireframes, dimensions, and spacing gaps on every visible element."
+      },
+      "search": {
+        "label": "Find Element",
+        "detail": "Open the floating selector bar to search Light & Shadow DOM by selector, tag, or class."
+      },
+      "screenshot": {
+        "label": "Element Screenshot",
+        "detail": "Snap the selected element (or viewport) at @2x Retina sharpness with optional watermark."
+      },
+      "regionScreenshot": {
+        "label": "Region Capture",
+        "detail": "Drag any custom rectangle on screen to copy as PNG or save to disk."
+      },
+      "fullScreenshot": {
+        "label": "Full-Page Capture",
+        "detail": "Auto-scroll & stitch full-page PNG (including SPA containers) with fixed header/footer deduplication."
+      },
+      "wheelTraverse": {
+        "label": "Alt + Scroll Step",
+        "detail": "Hold Alt and scroll up/down to traverse parent & child nodes with a live breadcrumb HUD."
+      },
+      "sidePanel": {
+        "label": "Open Side Panel",
+        "detail": "Open the 3-tab Side Panel for Element details, Full-Page Design System, and WCAG A11y Audit."
+      },
+      "selectParent": {
+        "label": "Parent / Child",
+        "detail": "Step up or down the DOM hierarchy with ↑ / ↓ once an element is locked."
+      },
+      "globalToggle": {
+        "label": "Global Toggle",
+        "detail": "Enable or disable Gripper on the active tab from anywhere — dynamically injecting on demand."
+      },
+      "pause": {
+        "label": "Pause / Resume",
+        "detail": "Temporarily freeze inspection overlays so you can interact with the page normally."
+      },
+      "shortcutsHelp": {
+        "label": "Shortcuts Cheatsheet",
+        "detail": "Open the built-in keyboard shortcuts reference overlay right inside the page."
+      },
+      "close": {
+        "label": "Progressive Esc",
+        "detail": "Gracefully cancel active modal/tool first, clear selection next, and exit Gripper on final press."
+      }
+    }
   },
   "installation": {
-    "title": "Installation",
-    "subtitle": "Get started with Gripper in seconds",
-    "fromStore": "From Browser Store",
-    "manual": "Manual Installation",
-    "step1": "Clone the repository",
-    "step2": "Install dependencies",
-    "step3": "Build the extension",
-    "step4": "Load in browser",
-    "chromeStore": "Chrome Web Store: Available Now",
-    "firefoxStore": "Firefox Add-ons: Available Now",
-    "edgeStore": "Edge Add-ons: Available Now"
+    "eyebrow": "Get Started",
+    "title": "Install in seconds. Build from source anytime.",
+    "subtitle": "Available natively on all major browser stores — or clone the open-source monorepo and customize it yourself.",
+    "fromStore": "Browser Web Stores",
+    "fromStoreDesc": "One-click installation with automatic updates across Chromium and Gecko browsers.",
+    "recommended": "Recommended",
+    "availableNow": "Available Now",
+    "stores": {
+      "chrome": {
+        "name": "Chrome Web Store",
+        "desc": "For Google Chrome, Arc, Brave & Chromium browsers"
+      },
+      "edge": {
+        "name": "Microsoft Edge Add-ons",
+        "desc": "Official native package for Microsoft Edge"
+      },
+      "firefox": {
+        "name": "Firefox Add-ons (AMO)",
+        "desc": "MV3 scripting & native sidebar support for Firefox 128+"
+      }
+    },
+    "manual": "Build from Source",
+    "manualDesc": "Inspect the code, contribute PRs, or run local development builds with pnpm.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "steps": {
+      "clone": "Clone & install dependencies",
+      "build": "Build extension bundle",
+      "loadChrome": "Open chrome://extensions → Developer mode → Load unpacked → packages/extension/dist",
+      "loadEdge": "Open edge://extensions → Developer mode → Load unpacked → packages/extension/dist-edge",
+      "loadFirefox": "Open about:debugging → This Firefox → Load Temporary Add-on → packages/extension/dist-firefox/manifest.json"
+    }
+  },
+  "cta": {
+    "title": "Stop eyeballing pixels.",
+    "subtitle": "Install Gripper once and turn every tab into a precision design QA & AI handoff studio — with zero idle overhead.",
+    "primaryFallback": "Install Gripper Free",
+    "secondary": "Explore Source Code"
   },
   "footer": {
-    "description": "A powerful browser extension for developers and designers",
+    "description": "Precision DevTools for designers, frontend engineers, and AI-assisted UI workflows. Open source, local-first, and zero idle footprint.",
+    "browsers": "Browsers",
     "resources": "Resources",
-    "documentation": "Documentation",
-    "github": "GitHub",
-    "issues": "Issues",
-    "community": "Community",
-    "license": "License",
-    "madeWith": "Made with ❤️ for designers and developers",
-    "copyright": "© 2025 Gripper. All rights reserved.",
-    "byAuthor": "By @isboyjc"
-  },
-  "nav": {
-    "features": "Features",
-    "shortcuts": "Shortcuts",
-    "installation": "Installation",
-    "github": "GitHub"
+    "community": "Connect",
+    "github": "GitHub Repository",
+    "issues": "Report an Issue",
+    "changelog": "Changelog",
+    "license": "MIT License",
+    "madeWith": "Crafted for designers & developers",
+    "copyright": "© 2026 Gripper. Open-source under the MIT License.",
+    "byAuthor": "Built by @isboyjc"
   }
 }

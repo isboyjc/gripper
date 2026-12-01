@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Search, ChevronUp, ChevronDown, X } from 'lucide-react'
 import { getMessages } from '@/i18n'
 import type { Locale } from '@/i18n'
+import { generateSelector } from '@/lib/domAnalyzer'
+import { isGripperNode, queryAllDeep } from '@/lib/shadowDom'
 
 interface ElementSearchProps {
   isActive: boolean
@@ -15,91 +17,120 @@ interface SearchResult {
   element: Element
 }
 
-export function ElementSearch({ isActive, onClose, onSelectElement, theme, locale = 'en' }: ElementSearchProps) {
+const IGNORE_TAGS = new Set(['script', 'style', 'link', 'meta', 'head', 'noscript', 'br', 'hr'])
+
+export function ElementSearch({
+  isActive,
+  onClose,
+  onSelectElement,
+  theme,
+  locale = 'en',
+}: ElementSearchProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [, setScrollTick] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const rafRef = useRef<number | null>(null)
+
   const isDark = theme === 'dark'
   const t = getMessages(locale).search
 
-  // 搜索元素 - 支持组合选择器
-  const searchElements = useCallback((searchQuery: string) => {
-    if (!searchQuery.trim()) {
-      setResults([])
-      setCurrentIndex(0)
-      return
-    }
+  const searchElements = useCallback(
+    (searchQuery: string) => {
+      if (!searchQuery.trim()) {
+        setResults([])
+        setCurrentIndex(0)
+        return
+      }
 
-    const q = searchQuery.trim()
-    const found: SearchResult[] = []
-    
-    // 忽略的空白标签
-    const ignoreTags = new Set(['script', 'style', 'link', 'meta', 'head', 'noscript', 'br', 'hr'])
-    
-    // 尝试作为 CSS 选择器直接查询
-    try {
-      const directMatches = document.querySelectorAll(q)
-      directMatches.forEach((el) => {
-        if (el.closest('[data-gripper-root]')) return
-        const tagName = el.tagName.toLowerCase()
-        if (ignoreTags.has(tagName)) return
-        const rect = el.getBoundingClientRect()
-        if (rect.width > 0 && rect.height > 0) {
-          found.push({ element: el })
-        }
-      })
-    } catch {
-      // 不是有效的 CSS 选择器，继续模糊搜索
-    }
-    
-    // 如果直接选择器没有找到结果，进行模糊搜索
-    if (found.length === 0) {
-      const lowerQ = q.toLowerCase()
-      
-      document.querySelectorAll('*').forEach((el) => {
-        if (el.closest('[data-gripper-root]')) return
-        
-        const tagName = el.tagName.toLowerCase()
-        if (ignoreTags.has(tagName)) return
-        
-        const id = el.id?.toLowerCase() || ''
-        const className = typeof el.className === 'string' ? el.className.toLowerCase() : ''
-        
-        // 匹配标签名、ID 或类名
-        if (tagName.includes(lowerQ) || id.includes(lowerQ) || className.includes(lowerQ)) {
-          const rect = el.getBoundingClientRect()
-          if (rect.width > 0 && rect.height > 0) {
-            found.push({ element: el })
+      const q = searchQuery.trim()
+      const found: SearchResult[] = []
+
+      // 优先尝试标准 CSS 选择器（含开放 Shadow DOM 内部搜索）
+      const allDeep = queryAllDeep(document, 2000)
+      try {
+        for (const el of allDeep) {
+          if (isGripperNode(el)) continue
+          if (IGNORE_TAGS.has(el.tagName.toLowerCase())) continue
+          if (el.matches(q)) {
+            const rect = el.getBoundingClientRect()
+            if (rect.width > 0 && rect.height > 0) {
+              found.push({ element: el })
+            }
           }
         }
-      })
-    }
+      } catch {
+        // 非法 CSS 选择器时降级为模糊搜索
+      }
 
-    setResults(found)
-    setCurrentIndex(0)
-    
-    // 滚动到第一个结果并选中
-    if (found.length > 0) {
-      found[0].element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      onSelectElement(found[0].element)
-    }
-  }, [onSelectElement])
+      if (found.length === 0) {
+        const lowerQ = q.toLowerCase()
+        for (const el of allDeep) {
+          if (isGripperNode(el)) continue
+          const tagName = el.tagName.toLowerCase()
+          if (IGNORE_TAGS.has(tagName)) continue
+          const id = el.id?.toLowerCase() || ''
+          const className = typeof el.className === 'string' ? el.className.toLowerCase() : ''
+
+          if (tagName.includes(lowerQ) || id.includes(lowerQ) || className.includes(lowerQ)) {
+            const rect = el.getBoundingClientRect()
+            if (rect.width > 0 && rect.height > 0) {
+              found.push({ element: el })
+            }
+          }
+        }
+      }
+
+      const capped = found.slice(0, 150)
+      setResults(capped)
+      setCurrentIndex(0)
+
+      if (capped.length > 0) {
+        capped[0].element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        onSelectElement(capped[0].element)
+      }
+    },
+    [onSelectElement]
+  )
 
   // 防抖搜索
   useEffect(() => {
-    const timer = setTimeout(() => searchElements(query), 300)
+    if (!isActive) return
+    const timer = setTimeout(() => searchElements(query), 200)
     return () => clearTimeout(timer)
-  }, [query, searchElements])
+  }, [query, isActive, searchElements])
 
-  // 聚焦输入框
+  // 自动聚焦输入框
   useEffect(() => {
     if (isActive && inputRef.current) {
       inputRef.current.focus()
+      inputRef.current.select()
     }
   }, [isActive])
 
-  // 切换到上一个/下一个结果
+  // 滚动/缩放时 rAF 刷新高亮框位置（解决平滑滚动后高亮框错位问题）
+  useEffect(() => {
+    if (!isActive || results.length === 0) return
+    const onScrollOrResize = () => {
+      if (rafRef.current !== null) return
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null
+        setScrollTick((tick) => tick + 1)
+      })
+    }
+    window.addEventListener('scroll', onScrollOrResize, true)
+    window.addEventListener('resize', onScrollOrResize)
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize, true)
+      window.removeEventListener('resize', onScrollOrResize)
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+    }
+  }, [isActive, results.length])
+
   const goToPrev = useCallback(() => {
     if (results.length === 0) return
     const newIndex = currentIndex > 0 ? currentIndex - 1 : results.length - 1
@@ -116,75 +147,64 @@ export function ElementSearch({ isActive, onClose, onSelectElement, theme, local
     onSelectElement(results[newIndex].element)
   }, [results, currentIndex, onSelectElement])
 
-  // 选中当前结果
-  const selectCurrent = useCallback(() => {
-    if (results.length > 0 && results[currentIndex]) {
-      onSelectElement(results[currentIndex].element)
-    }
-  }, [results, currentIndex, onSelectElement])
+  const handleClose = useCallback(() => {
+    setQuery('')
+    setResults([])
+    setCurrentIndex(0)
+    onClose()
+  }, [onClose])
 
-  // 键盘事件
-  useEffect(() => {
-    if (!isActive) return
-    
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      } else if (e.key === 'Enter') {
-        selectCurrent()
-      } else if (e.key === 'ArrowUp' && e.ctrlKey) {
-        e.preventDefault()
-        goToPrev()
-      } else if (e.key === 'ArrowDown' && e.ctrlKey) {
-        e.preventDefault()
-        goToNext()
-      }
+  // 在输入框内部直接处理导航与关闭键，彻底修复 stopPropagation 导致 Esc/Enter 失效的问题
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    e.stopPropagation()
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      handleClose()
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (e.shiftKey) goToPrev()
+      else goToNext()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      goToPrev()
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      goToNext()
     }
-    
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isActive, onClose, selectCurrent, goToPrev, goToNext])
-
-  // 清理搜索结果高亮
-  useEffect(() => {
-    if (!isActive) {
-      setResults([])
-      setQuery('')
-    }
-  }, [isActive])
-
-  // 获取元素的实时位置
-  const getElementRect = (element: Element) => {
-    return element.getBoundingClientRect()
   }
 
   if (!isActive) return null
 
+  const currentSelector =
+    results[currentIndex]?.element ? generateSelector(results[currentIndex].element) : null
+
   const popupStyle: React.CSSProperties = {
     position: 'fixed',
-    bottom: '60px',
+    bottom: '64px',
     left: '50%',
     transform: 'translateX(-50%)',
-    zIndex: 2147483646,
+    zIndex: 2147483647,
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
     padding: '8px 12px',
     backgroundColor: isDark ? 'rgba(24, 24, 27, 0.98)' : 'rgba(255, 255, 255, 0.98)',
     backdropFilter: 'blur(20px)',
-    border: `1px solid ${isDark ? 'rgba(63, 63, 70, 0.6)' : 'rgba(228, 228, 231, 0.8)'}`,
-    borderRadius: '10px',
-    boxShadow: isDark ? '0 8px 32px rgba(0, 0, 0, 0.5)' : '0 8px 32px rgba(0, 0, 0, 0.15)',
+    border: `1px solid ${isDark ? 'rgba(63, 63, 70, 0.7)' : 'rgba(228, 228, 231, 0.9)'}`,
+    borderRadius: '11px',
+    boxShadow: isDark ? '0 10px 32px rgba(0, 0, 0, 0.55)' : '0 10px 32px rgba(0, 0, 0, 0.16)',
+    pointerEvents: 'auto',
   }
 
   const inputStyle: React.CSSProperties = {
-    width: '200px',
+    width: '220px',
     padding: '6px 10px',
-    fontSize: '13px',
-    backgroundColor: isDark ? 'rgba(39, 39, 42, 0.8)' : 'rgba(244, 244, 245, 0.8)',
+    fontSize: '12.5px',
+    fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+    backgroundColor: isDark ? 'rgba(39, 39, 42, 0.85)' : 'rgba(244, 244, 245, 0.9)',
     color: isDark ? '#fafafa' : '#18181b',
-    border: `1px solid ${isDark ? 'rgba(63, 63, 70, 0.5)' : 'rgba(228, 228, 231, 0.8)'}`,
-    borderRadius: '6px',
+    border: `1px solid ${isDark ? 'rgba(63, 63, 70, 0.6)' : 'rgba(228, 228, 231, 0.9)'}`,
+    borderRadius: '7px',
     outline: 'none',
   }
 
@@ -192,10 +212,10 @@ export function ElementSearch({ isActive, onClose, onSelectElement, theme, local
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '28px',
-    height: '28px',
+    width: '26px',
+    height: '26px',
     backgroundColor: 'transparent',
-    color: isDark ? 'rgba(161, 161, 170, 0.9)' : 'rgba(113, 113, 122, 0.9)',
+    color: isDark ? 'rgba(161, 161, 170, 0.95)' : 'rgba(113, 113, 122, 0.95)',
     border: 'none',
     borderRadius: '6px',
     cursor: 'pointer',
@@ -203,70 +223,85 @@ export function ElementSearch({ isActive, onClose, onSelectElement, theme, local
 
   return (
     <>
-      {/* 搜索弹窗 */}
       <div style={popupStyle}>
-        <Search size={16} style={{ color: isDark ? '#a1a1aa' : '#71717a' }} />
+        <Search size={15} style={{ color: isDark ? '#a1a1aa' : '#71717a', flexShrink: 0 }} />
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={handleInputKeyDown}
           placeholder={t.placeholder}
+          aria-label={t.placeholder}
           style={inputStyle}
         />
-        
+
+        {query.trim() && (
+          <span
+            style={{
+              fontSize: '11px',
+              fontFamily: 'ui-monospace, monospace',
+              color: results.length > 0 ? (isDark ? '#e4e4e7' : '#27272a') : '#ef4444',
+              minWidth: '46px',
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+            }}
+            title={currentSelector || undefined}
+          >
+            {results.length > 0 ? `${currentIndex + 1} / ${results.length}` : t.noMatches}
+          </span>
+        )}
+
         {results.length > 0 && (
           <>
-            <span style={{ 
-              fontSize: '12px', 
-              color: isDark ? '#a1a1aa' : '#71717a',
-              minWidth: '50px',
-              textAlign: 'center'
-            }}>
-              {currentIndex + 1} / {results.length}
-            </span>
             <button
               type="button"
               onClick={goToPrev}
               style={btnStyle}
-              title={`${t.previousResult} (Ctrl+↑)`}
+              title={`${t.previousResult} (↑ / Shift+Enter)`}
+              aria-label={t.previousResult}
             >
-              <ChevronUp size={16} />
+              <ChevronUp size={15} />
             </button>
             <button
               type="button"
               onClick={goToNext}
               style={btnStyle}
-              title={`${t.nextResult} (Ctrl+↓)`}
+              title={`${t.nextResult} (↓ / Enter)`}
+              aria-label={t.nextResult}
             >
-              <ChevronDown size={16} />
+              <ChevronDown size={15} />
             </button>
           </>
         )}
-        
+
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           style={btnStyle}
           title={`${t.close} (Esc)`}
+          aria-label={t.close}
         >
-          <X size={16} />
+          <X size={15} />
         </button>
       </div>
 
-      {/* 搜索结果高亮 - 使用实时位置 */}
+      {/* 实时高亮匹配节点 */}
       <div style={{ position: 'fixed', top: 0, left: 0, pointerEvents: 'none', zIndex: 2147483645 }}>
         {results.map((result, index) => {
-          const rect = getElementRect(result.element)
+          if (!result.element.isConnected) return null
+          const rect = result.element.getBoundingClientRect()
           const isCurrent = index === currentIndex
-          
-          // 只渲染在视口内的元素
-          if (rect.bottom < 0 || rect.top > window.innerHeight || 
-              rect.right < 0 || rect.left > window.innerWidth) {
+
+          if (
+            rect.bottom < 0 ||
+            rect.top > window.innerHeight ||
+            rect.right < 0 ||
+            rect.left > window.innerWidth
+          ) {
             return null
           }
-          
+
           return (
             <div
               key={index}
@@ -277,7 +312,7 @@ export function ElementSearch({ isActive, onClose, onSelectElement, theme, local
                 width: rect.width,
                 height: rect.height,
                 border: `2px solid ${isCurrent ? '#ef4444' : '#3b82f6'}`,
-                backgroundColor: isCurrent ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.1)',
+                backgroundColor: isCurrent ? 'rgba(239, 68, 68, 0.14)' : 'rgba(59, 130, 246, 0.08)',
                 boxSizing: 'border-box',
               }}
             />

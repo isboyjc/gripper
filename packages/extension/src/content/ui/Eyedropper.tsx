@@ -1,40 +1,73 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import { Pipette } from 'lucide-react'
+import { formatColorValue, parseColor } from '@/lib/color'
+import { copyTextToClipboard } from '@/lib/clipboard'
+import type { ColorFormat, PickedColorEntry } from '@/types'
+import type { I18nMessages } from '@/i18n'
 
 interface EyedropperProps {
   isActive: boolean
-  onColorPick: (color: string) => void
+  t: I18nMessages['tips']
+  onColorPick: (formattedColor: string, entry: PickedColorEntry) => void
   onClose: () => void
 }
 
-const MAGNIFIER_SIZE = 160
-const GRID_SIZE = 21  // 更多格子，更高放大倍率
-const PIXEL_SIZE = MAGNIFIER_SIZE / GRID_SIZE  // 约 7.6px 每格
+const MAGNIFIER_SIZE = 168
+const GRID_SIZE = 21
+const FORMATS: ColorFormat[] = ['HEX/HEXA', 'RGB/RGBA', 'HSL/HSLA', 'OKLCH', 'Tailwind']
+
+interface NativeEyeDropper {
+  open: () => Promise<{ sRGBHex: string }>
+}
 
 /**
- * 吸管取色组件 - 基于截图的精确取色
+ * 高性能 60fps Canvas 吸管取色组件
+ * - 单一 Canvas 缩放绘制 21×21 像素网格（彻底消除 441 div 频繁重渲染）
+ * - 支持 Tab/Space 实时切换 HEX / RGB / HSL / OKLCH / Tailwind
+ * - 自动忽略工具栏点击并在滚动/缩放后重新采样
+ * - 支持原生 window.EyeDropper 跨视口系统取色
  */
-export function Eyedropper({ isActive, onColorPick, onClose }: EyedropperProps) {
-  const [position, setPosition] = useState({ x: 0, y: 0 })
-  const [color, setColor] = useState('#000000')
-  const [pixelColors, setPixelColors] = useState<string[]>(Array(GRID_SIZE * GRID_SIZE).fill('#FFFFFF'))
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const imageDataRef = useRef<ImageData | null>(null)
+export function Eyedropper({ isActive, t, onColorPick, onClose }: EyedropperProps) {
+  const [position, setPosition] = useState({ x: -300, y: -300 })
+  const [hexColor, setHexColor] = useState('#000000')
+  const [formatIndex, setFormatIndex] = useState(0)
 
-  // 捕获整个页面截图
+  const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const imageDataRef = useRef<ImageData | null>(null)
+  const loupeCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const scaleRef = useRef({ x: 1, y: 1 })
+  const rafRef = useRef<number | null>(null)
+  const recaptureTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const currentFormat = FORMATS[formatIndex]
+  const parsedCurrent = parseColor(hexColor)
+  const displayValue = parsedCurrent
+    ? formatColorValue(parsedCurrent, currentFormat)
+    : hexColor
+
+  // 截取视口（短暂隐藏自身宿主避免工具栏被采进截图）
   const captureScreen = useCallback(async () => {
+    const host = document.getElementById('gripper-root')
+    const prevVisibility = host?.style.visibility ?? ''
     try {
+      if (host) host.style.visibility = 'hidden'
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve(null)))
+
       const response = await new Promise<{ success: boolean; data?: string }>((resolve) => {
         chrome.runtime.sendMessage({ type: 'CAPTURE_FOR_EYEDROPPER' }, resolve)
       })
-      
+
+      if (host) host.style.visibility = prevVisibility
+
       if (response?.success && response.data) {
         const img = new Image()
         img.crossOrigin = 'anonymous'
-        await new Promise<void>((resolve) => {
+        await new Promise<void>((resolve, reject) => {
           img.onload = () => resolve()
+          img.onerror = () => reject(new Error('Image load failed'))
           img.src = response.data!
         })
-        
+
         const canvas = document.createElement('canvas')
         canvas.width = img.width
         canvas.height = img.height
@@ -42,197 +75,324 @@ export function Eyedropper({ isActive, onColorPick, onClose }: EyedropperProps) 
         if (ctx) {
           ctx.drawImage(img, 0, 0)
           imageDataRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height)
-          canvasRef.current = canvas
+          sourceCanvasRef.current = canvas
+          scaleRef.current = {
+            x: canvas.width / Math.max(1, window.innerWidth),
+            y: canvas.height / Math.max(1, window.innerHeight),
+          }
         }
       }
     } catch (error) {
-      console.error('[Eyedropper] Failed to capture screen:', error)
+      if (host) host.style.visibility = prevVisibility
+      console.error('[Gripper Eyedropper] Failed to capture screen:', error)
     }
   }, [])
 
-  // 从 ImageData 获取像素颜色
-  const getPixelFromImageData = useCallback((x: number, y: number): string => {
-    if (!imageDataRef.current) return '#FFFFFF'
-    
-    const dpr = window.devicePixelRatio || 1
-    const px = Math.round(x * dpr)
-    const py = Math.round(y * dpr)
-    const { width, height, data } = imageDataRef.current
-    
-    if (px < 0 || py < 0 || px >= width || py >= height) return '#FFFFFF'
-    
+  const sampleHexAt = useCallback((clientX: number, clientY: number): string => {
+    const imageData = imageDataRef.current
+    if (!imageData) return '#000000'
+
+    const px = Math.round(clientX * scaleRef.current.x)
+    const py = Math.round(clientY * scaleRef.current.y)
+    const { width, height, data } = imageData
+
+    if (px < 0 || py < 0 || px >= width || py >= height) return '#000000'
     const i = (py * width + px) * 4
     const r = data[i]
     const g = data[i + 1]
     const b = data[i + 2]
-    
     return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase()}`
   }, [])
 
-  // 更新像素网格
-  const updatePixelGrid = useCallback((centerX: number, centerY: number) => {
-    if (!imageDataRef.current) return
-    
-    const colors: string[] = []
-    const halfGrid = Math.floor(GRID_SIZE / 2)
-    
-    for (let y = -halfGrid; y <= halfGrid; y++) {
-      for (let x = -halfGrid; x <= halfGrid; x++) {
-        const px = centerX + x
-        const py = centerY + y
-        colors.push(getPixelFromImageData(px, py))
-      }
-    }
-    
-    setPixelColors(colors)
-    setColor(getPixelFromImageData(centerX, centerY))
-  }, [getPixelFromImageData])
+  const drawLoupe = useCallback((clientX: number, clientY: number) => {
+    const srcCanvas = sourceCanvasRef.current
+    const loupeCanvas = loupeCanvasRef.current
+    if (!srcCanvas || !loupeCanvas) return
 
-  // 初始化时捕获截图
-  useEffect(() => {
-    if (isActive) {
-      captureScreen()
+    const ctx = loupeCanvas.getContext('2d')
+    if (!ctx) return
+
+    const half = Math.floor(GRID_SIZE / 2)
+    const cx = Math.round(clientX * scaleRef.current.x)
+    const cy = Math.round(clientY * scaleRef.current.y)
+    const cellPx = MAGNIFIER_SIZE / GRID_SIZE
+
+    ctx.clearRect(0, 0, MAGNIFIER_SIZE, MAGNIFIER_SIZE)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(
+      srcCanvas,
+      cx - half,
+      cy - half,
+      GRID_SIZE,
+      GRID_SIZE,
+      0,
+      0,
+      MAGNIFIER_SIZE,
+      MAGNIFIER_SIZE
+    )
+
+    // 柔和像素网格线
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)'
+    ctx.lineWidth = 0.5
+    ctx.beginPath()
+    for (let i = 1; i < GRID_SIZE; i++) {
+      const p = i * cellPx
+      ctx.moveTo(p, 0)
+      ctx.lineTo(p, MAGNIFIER_SIZE)
+      ctx.moveTo(0, p)
+      ctx.lineTo(MAGNIFIER_SIZE, p)
     }
+    ctx.stroke()
+
+    // 中心采样像素高亮框
+    const centerOrigin = half * cellPx
+    ctx.strokeStyle = '#000000'
+    ctx.lineWidth = 3
+    ctx.strokeRect(centerOrigin, centerOrigin, cellPx, cellPx)
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(centerOrigin, centerOrigin, cellPx, cellPx)
+  }, [])
+
+  const commitPickedHex = useCallback(
+    (hex: string) => {
+      const parsed = parseColor(hex)
+      const entry: PickedColorEntry = {
+        hex: parsed?.hex || hex.toUpperCase(),
+        rgb: parsed?.rgb || hex,
+        hsl: parsed?.hsl || hex,
+        oklch: parsed?.oklch || hex,
+        tailwind: parsed?.tailwind || hex,
+        timestamp: Date.now(),
+      }
+      const formatted = formatColorValue(entry, FORMATS[formatIndex])
+      void copyTextToClipboard(formatted)
+      chrome.runtime.sendMessage({ type: 'SAVE_PICKED_COLOR', payload: entry }).catch(() => {})
+      onColorPick(formatted, entry)
+    },
+    [formatIndex, onColorPick]
+  )
+
+  const handleNativeEyeDropper = async () => {
+    const EyeDropperCtor = (window as unknown as { EyeDropper?: new () => NativeEyeDropper })
+      .EyeDropper
+    if (!EyeDropperCtor) return
+    try {
+      const picker = new EyeDropperCtor()
+      const res = await picker.open()
+      if (res?.sRGBHex) {
+        commitPickedHex(res.sRGBHex)
+      }
+    } catch {
+      // User cancelled native eyedropper
+    }
+  }
+
+  // 激活时截屏，并在滚动/缩放后防抖重截
+  useEffect(() => {
+    if (!isActive) return
+    void captureScreen()
+
+    const scheduleRecapture = () => {
+      if (recaptureTimerRef.current) clearTimeout(recaptureTimerRef.current)
+      recaptureTimerRef.current = setTimeout(() => {
+        void captureScreen()
+      }, 200)
+    }
+
+    window.addEventListener('scroll', scheduleRecapture, true)
+    window.addEventListener('resize', scheduleRecapture)
     return () => {
+      window.removeEventListener('scroll', scheduleRecapture, true)
+      window.removeEventListener('resize', scheduleRecapture)
+      if (recaptureTimerRef.current) clearTimeout(recaptureTimerRef.current)
       imageDataRef.current = null
-      canvasRef.current = null
+      sourceCanvasRef.current = null
     }
   }, [isActive, captureScreen])
 
-  // 鼠标移动事件
+  // 鼠标与键盘交互
   useEffect(() => {
     if (!isActive) return
 
     const handleMouseMove = (e: MouseEvent) => {
-      setPosition({ x: e.clientX, y: e.clientY })
-      updatePixelGrid(e.clientX, e.clientY)
+      const target = e.target as Element | null
+      if (target?.closest('#gripper-root')) return
+      const { clientX, clientY } = e
+      if (rafRef.current !== null) return
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null
+        setPosition({ x: clientX, y: clientY })
+        setHexColor(sampleHexAt(clientX, clientY))
+        drawLoupe(clientX, clientY)
+      })
     }
 
     const handleClick = (e: MouseEvent) => {
+      const target = e.target as Element | null
+      if (target?.closest('#gripper-root')) return
       e.preventDefault()
       e.stopPropagation()
-      const pickedColor = getPixelFromImageData(e.clientX, e.clientY)
-      navigator.clipboard.writeText(pickedColor).catch(() => {})
-      onColorPick(pickedColor)
+      const pickedHex = sampleHexAt(e.clientX, e.clientY)
+      commitPickedHex(pickedHex)
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+      } else if (e.key === 'Tab' || e.key === ' ') {
+        e.preventDefault()
+        e.stopPropagation()
+        setFormatIndex((prev) => (prev + 1) % FORMATS.length)
+      }
     }
 
     document.addEventListener('mousemove', handleMouseMove, true)
     document.addEventListener('click', handleClick, true)
     document.addEventListener('keydown', handleKeyDown, true)
-    document.body.style.cursor = 'none'
+    document.body.style.cursor = 'crosshair'
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove, true)
       document.removeEventListener('click', handleClick, true)
       document.removeEventListener('keydown', handleKeyDown, true)
       document.body.style.cursor = ''
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
     }
-  }, [isActive, onColorPick, onClose, updatePixelGrid, getPixelFromImageData])
+  }, [isActive, sampleHexAt, drawLoupe, commitPickedHex, onClose])
 
   if (!isActive) return null
 
-  // 放大镜位置
-  let magX = position.x + 24
-  let magY = position.y + 24
-  if (magX + MAGNIFIER_SIZE > window.innerWidth - 10) magX = position.x - MAGNIFIER_SIZE - 24
-  if (magY + MAGNIFIER_SIZE + 50 > window.innerHeight - 10) magY = position.y - MAGNIFIER_SIZE - 74
+  const hasNativeEyeDropper = typeof (window as unknown as { EyeDropper?: unknown }).EyeDropper === 'function'
 
-  const centerIndex = Math.floor(GRID_SIZE * GRID_SIZE / 2)
+  let magX = position.x + 22
+  let magY = position.y + 22
+  if (magX + MAGNIFIER_SIZE + 8 > window.innerWidth) magX = position.x - MAGNIFIER_SIZE - 22
+  if (magY + MAGNIFIER_SIZE + 74 > window.innerHeight) magY = position.y - MAGNIFIER_SIZE - 86
 
   return (
     <>
-      {/* 放大镜 */}
+      {/* 顶部模式提示与系统吸管入口 */}
       <div
         style={{
           position: 'fixed',
-          left: magX,
-          top: magY,
-          width: MAGNIFIER_SIZE,
-          backgroundColor: '#1a1a1a',
-          borderRadius: '12px',
-          border: '2px solid #333',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.5)',
-          overflow: 'hidden',
-          pointerEvents: 'none',
+          top: '16px',
+          left: '50%',
+          transform: 'translateX(-50%)',
           zIndex: 2147483647,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '6px 12px',
+          borderRadius: '9999px',
+          backgroundColor: 'rgba(20, 20, 24, 0.94)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          color: '#fafafa',
+          fontSize: '11.5px',
+          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+          pointerEvents: 'auto',
         }}
       >
-        {/* 像素网格 */}
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`, width: MAGNIFIER_SIZE, height: MAGNIFIER_SIZE }}>
-          {pixelColors.map((c, i) => {
-            const isCenter = i === centerIndex
-            return (
+        <span>{t.eyedropperHint}</span>
+        {hasNativeEyeDropper && (
+          <button
+            type="button"
+            onClick={handleNativeEyeDropper}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              borderRadius: '9999px',
+              border: 'none',
+              backgroundColor: '#3b82f6',
+              color: '#ffffff',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <Pipette size={11} />
+            <span>{t.nativeEyedropper}</span>
+          </button>
+        )}
+      </div>
+
+      {/* 60fps Canvas 放大镜 */}
+      {position.x >= 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            left: magX,
+            top: magY,
+            width: MAGNIFIER_SIZE,
+            backgroundColor: '#141418',
+            borderRadius: '12px',
+            border: '2px solid rgba(255, 255, 255, 0.18)',
+            boxShadow: '0 14px 40px rgba(0, 0, 0, 0.55)',
+            overflow: 'hidden',
+            pointerEvents: 'none',
+            zIndex: 2147483647,
+          }}
+        >
+          <canvas
+            ref={loupeCanvasRef}
+            width={MAGNIFIER_SIZE}
+            height={MAGNIFIER_SIZE}
+            style={{ display: 'block', width: MAGNIFIER_SIZE, height: MAGNIFIER_SIZE }}
+          />
+          <div
+            style={{
+              padding: '8px 10px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#0c0c10',
+              borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+            }}
+          >
+            <div
+              style={{
+                width: '24px',
+                height: '24px',
+                backgroundColor: hexColor,
+                border: '1.5px solid rgba(255, 255, 255, 0.35)',
+                borderRadius: '5px',
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div
-                key={i}
                 style={{
-                  width: PIXEL_SIZE,
-                  height: PIXEL_SIZE,
-                  backgroundColor: c,
-                  border: isCenter ? '2px solid #fff' : '0.5px solid rgba(0,0,0,0.1)',
-                  boxSizing: 'border-box',
-                  boxShadow: isCenter ? '0 0 0 1px #000' : 'none',
+                  color: '#ffffff',
+                  fontSize: '11.5px',
+                  fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
-              />
-            )
-          })}
+              >
+                {displayValue}
+              </div>
+              <div
+                style={{
+                  color: '#a1a1aa',
+                  fontSize: '9.5px',
+                  fontFamily: 'ui-monospace, monospace',
+                }}
+              >
+                {currentFormat} · Tab ↻
+              </div>
+            </div>
+          </div>
         </div>
-
-        {/* 颜色信息 */}
-        <div style={{ 
-          padding: '10px 12px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '12px', 
-          backgroundColor: '#0d0d0d',
-          borderTop: '1px solid #333',
-        }}>
-          <div style={{ 
-            width: '28px', 
-            height: '28px', 
-            backgroundColor: color, 
-            border: '2px solid rgba(255,255,255,0.3)', 
-            borderRadius: '4px',
-            flexShrink: 0,
-          }} />
-          <span style={{ 
-            color: '#fff', 
-            fontSize: '14px', 
-            fontFamily: 'ui-monospace, monospace', 
-            fontWeight: 600,
-            letterSpacing: '0.5px',
-          }}>{color}</span>
-        </div>
-      </div>
-
-      {/* 十字准星 */}
-      <div style={{ 
-        position: 'fixed', 
-        left: position.x - 15, 
-        top: position.y - 15, 
-        width: '30px', 
-        height: '30px', 
-        pointerEvents: 'none', 
-        zIndex: 2147483647,
-      }}>
-        <div style={{ position: 'absolute', top: '50%', left: 0, width: '100%', height: '2px', backgroundColor: '#fff', boxShadow: '0 0 4px rgba(0,0,0,0.8)', transform: 'translateY(-50%)' }} />
-        <div style={{ position: 'absolute', left: '50%', top: 0, width: '2px', height: '100%', backgroundColor: '#fff', boxShadow: '0 0 4px rgba(0,0,0,0.8)', transform: 'translateX(-50%)' }} />
-        <div style={{ 
-          position: 'absolute', 
-          left: '50%', 
-          top: '50%', 
-          transform: 'translate(-50%, -50%)', 
-          width: '10px', 
-          height: '10px', 
-          borderRadius: '50%', 
-          border: '2px solid #fff', 
-          backgroundColor: color,
-          boxShadow: '0 0 4px rgba(0,0,0,0.8)',
-        }} />
-      </div>
+      )}
     </>
   )
 }

@@ -8,9 +8,10 @@ interface ToolbarState {
   activeTools: ToolId[]
   isMinimized: boolean
   theme: ThemeMode
-  isEnabled: boolean  // 每个标签页独立，不持久化
+  isEnabled: boolean
   locale: Locale
   isSidePanelOpen: boolean
+  showQuickCard: boolean
 
   toggleTool: (toolId: ToolId) => void
   setToolActive: (toolId: ToolId, active: boolean) => void
@@ -19,19 +20,27 @@ interface ToolbarState {
   setEnabled: (value: boolean) => void
   setLocale: (locale: Locale) => void
   setSidePanelOpen: (open: boolean) => void
+  setShowQuickCard: (value: boolean) => void
   reset: () => void
 }
 
-/** 互斥工具组 - inspector, inspect-all, eyedropper 同时只能激活一个 */
-const EXCLUSIVE_TOOLS: ToolId[] = ['inspector', 'inspect-all', 'eyedropper']
+/** 互斥工具组 - inspector, inspect-all, eyedropper, search, region-screenshot 同时只能激活一个 */
+const EXCLUSIVE_TOOLS: ToolId[] = [
+  'inspector',
+  'inspect-all',
+  'eyedropper',
+  'search',
+  'region-screenshot',
+]
 
 const initialState = {
   activeTools: ['inspector'] as ToolId[],
   isMinimized: false,
   theme: 'system' as ThemeMode,
-  isEnabled: false,  // 默认关闭
+  isEnabled: false,
   locale: detectLocale(),
   isSidePanelOpen: false,
+  showQuickCard: true,
 }
 
 export function getSystemTheme(): 'light' | 'dark' {
@@ -90,14 +99,21 @@ export const useToolbarStore = create<ToolbarState>()(
       setEnabled: (value) => set({ isEnabled: value }),
       setLocale: (locale) => set({ locale }),
       setSidePanelOpen: (open) => set({ isSidePanelOpen: open }),
-      reset: () => set({ ...initialState, theme: get().theme, locale: get().locale }),
+      setShowQuickCard: (value) => set({ showQuickCard: value }),
+      reset: () =>
+        set({
+          ...initialState,
+          theme: get().theme,
+          locale: get().locale,
+          showQuickCard: get().showQuickCard,
+        }),
     }),
     {
       name: 'gripper-toolbar',
-      // 只持久化主题和语言，不持久化启用状态
       partialize: (state) => ({
         theme: state.theme,
         locale: state.locale,
+        showQuickCard: state.showQuickCard,
       }),
     }
   )

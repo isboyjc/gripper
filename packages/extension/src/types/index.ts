@@ -1,3 +1,5 @@
+import type React from 'react'
+
 /**
  * 工具 ID 类型
  */
@@ -9,8 +11,13 @@ export type ToolId =
   | 'search'
   | 'eyedropper'
   | 'screenshot'
+  | 'region-screenshot'
+  | 'full-screenshot'
   | 'layout-visualizer'
+  | 'ruler-guides'
+  | 'design-overlay'
   | 'sidepanel'
+  | 'shortcuts'
   | 'pause'
   | 'minimize'
   | 'power'
@@ -33,6 +40,28 @@ export interface Tool {
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 /**
+ * 颜色格式
+ */
+export type ColorFormat = 'HEX/HEXA' | 'RGB/RGBA' | 'HSL/HSLA' | 'OKLCH' | 'Tailwind'
+
+/**
+ * Copy for AI 提示词模式
+ */
+export type AIPromptMode = 'replicate' | 'fix' | 'spec'
+
+/**
+ * 框架组件探测结果（由 MAIN world pageBridge 提取）
+ */
+export interface FrameworkInfo {
+  framework: 'react' | 'vue' | 'svelte' | 'astro'
+  componentName: string
+  componentStack: string[]
+  sourceFile?: string
+  sourceLine?: number
+  sourceColumn?: number
+}
+
+/**
  * 元素盒模型信息
  */
 export interface BoxModelInfo {
@@ -43,6 +72,19 @@ export interface BoxModelInfo {
 }
 
 /**
+ * WCAG 对比度信息
+ */
+export interface ContrastInfo {
+  ratio: number
+  aa: boolean
+  aaLarge: boolean
+  aaa: boolean
+  level: 'AAA' | 'AA' | 'AA Large' | 'Fail'
+  foreground: string
+  background: string
+}
+
+/**
  * 颜色信息
  */
 export interface ColorInfo {
@@ -50,8 +92,23 @@ export interface ColorInfo {
   hex: string
   rgb: string
   hsl: string
+  oklch?: string
+  tailwind?: string
+  alpha?: number
   property: string
   count?: number
+}
+
+/**
+ * 吸管取色历史记录
+ */
+export interface PickedColorEntry {
+  hex: string
+  rgb: string
+  hsl: string
+  oklch: string
+  tailwind: string
+  timestamp: number
 }
 
 /**
@@ -66,6 +123,9 @@ export interface TypographyInfo {
   textAlign?: string
   textTransform?: string
   color?: string
+  fontUrl?: string
+  isLoaded?: boolean
+  previewText?: string
 }
 
 /**
@@ -76,8 +136,8 @@ export interface AssetInfo {
   url: string
   size?: { width: number; height: number }
   fileSize?: number
-  content?: string // SVG 内容或 data URL
-  selector?: string // 元素选择器，用于定位
+  content?: string
+  selector?: string
 }
 
 /**
@@ -87,6 +147,9 @@ export interface DocumentNode {
   tagName: string
   id?: string
   className?: string
+  ancestorOffset?: number
+  childIndex?: number
+  inShadowDom?: boolean
 }
 
 /**
@@ -97,52 +160,132 @@ export interface SelectedElementInfo {
   className?: string
   id?: string
   selector: string
+  inShadowDom?: boolean
+  frameworkInfo?: FrameworkInfo
+  domSnippet?: string
   dimensions?: { width: number; height: number }
   position?: { x: number; y: number }
-  rect?: DOMRect
   boxModel: BoxModelInfo
   computedStyles?: Record<string, string>
+  tailwindClasses?: string
   textContent?: string
   colors: ColorInfo[]
+  contrast?: ContrastInfo
   typography: TypographyInfo[]
   assets?: AssetInfo[]
   ancestors?: DocumentNode[]
   children?: DocumentNode[]
+  pageUrl?: string
+  pageTitle?: string
+  pageLanguage?: 'zh' | 'ja' | 'ko' | 'ar' | 'en'
 }
 
 /**
- * 消息类型
+ * 整站 Design Token 色彩项
  */
-export type MessageType =
-  | 'TOGGLE_EXTENSION'
-  | 'TOGGLE_TOOL'
-  | 'GET_ELEMENT_INFO'
-  | 'ELEMENT_SELECTED'
-  | 'THEME_CHANGE'
-  | 'SETTINGS_UPDATE'
-  | 'TAKE_SCREENSHOT'
-  | 'CAPTURE_SCREENSHOT'
-  | 'DOWNLOAD_SCREENSHOT'
-
-/**
- * 消息结构
- */
-export interface Message {
-  type: MessageType
-  payload?: unknown
+export interface DesignTokenColor {
+  hex: string
+  rgb: string
+  hsl: string
+  oklch: string
+  tailwind: string
+  count: number
+  role: 'brand' | 'surface' | 'text' | 'border'
 }
 
 /**
- * 颜色格式
+ * Design Lint 一致性体检问题项
  */
-export type ColorFormat = 'HEX/HEXA' | 'RGB/RGBA' | 'HSL/HSLA'
+export interface DesignLintIssue {
+  id: string
+  kind: 'contrast' | 'near-color' | 'outlier-radius' | 'font-count'
+  severity: 'error' | 'warning' | 'info'
+  value: string
+  detail: string
+  selector?: string
+}
+
+/**
+ * 整站 Design System 报告
+ */
+export interface DesignSystemReport {
+  pageUrl: string
+  pageTitle: string
+  scannedElements: number
+  score: number
+  gridBase: '4px' | 'custom'
+  colors: DesignTokenColor[]
+  fonts: Array<{ name: string; count: number; isLoaded: boolean }>
+  typeScale: Array<{
+    fontFamily: string
+    fontSize: string
+    fontSizePx: number
+    fontWeight: string
+    lineHeight: string
+    count: number
+  }>
+  radii: Array<{ value: string; px: number; count: number }>
+  spacings: Array<{ value: string; px: number; count: number }>
+  shadows: Array<{ value: string; count: number }>
+  lintIssues: DesignLintIssue[]
+  scannedAt: number
+}
+
+export type DesignTokenExportFormat = 'tailwind-v4' | 'css-vars' | 'w3c-json' | 'ai-markdown'
+
+/**
+ * 无障碍体检规则类型
+ */
+export type A11yRuleId =
+  | 'contrast'
+  | 'img-alt'
+  | 'button-name'
+  | 'link-name'
+  | 'input-label'
+  | 'heading-order'
+  | 'tap-target'
+  | 'doc-meta'
+
+export type A11ySeverity = 'error' | 'warning' | 'info'
+
+export interface A11yIssue {
+  id: string
+  ruleId: A11yRuleId
+  wcag: string
+  severity: A11ySeverity
+  selector?: string
+  detail: string
+  snippet?: string
+}
+
+export interface A11yReport {
+  pageUrl: string
+  pageTitle: string
+  scannedElements: number
+  score: number
+  counts: {
+    error: number
+    warning: number
+    info: number
+  }
+  issues: A11yIssue[]
+  scannedAt: number
+}
+
+export type DesignOverlayBlendMode = 'normal' | 'difference' | 'split'
+
+export interface GuideLine {
+  id: string
+  axis: 'x' | 'y'
+  position: number
+}
 
 /**
  * 截图设置
  */
 export interface ScreenshotSettings {
-  showWatermark: boolean      // 是否显示水印
-  includeTimestamp: boolean   // 水印是否包含时间
-  expandCaptureArea: boolean  // 是否扩展截图区域
-  showGridOverlay: boolean    // 是否显示网格覆盖
+  showWatermark: boolean
+  includeTimestamp: boolean
+  expandCaptureArea: boolean
+  showGridOverlay: boolean
 }

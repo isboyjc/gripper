@@ -1,108 +1,308 @@
 {
+  "nav": {
+    "demo": "在线体验",
+    "showcase": "实景预览",
+    "features": "核心功能",
+    "shortcuts": "快捷键",
+    "installation": "安装指南",
+    "installNow": "立即安装",
+    "github": "GitHub"
+  },
   "hero": {
-    "title": "Gripper",
-    "subtitle": "为设计师打造的开发工具",
-    "description": "一款为开发者和设计师设计的强大浏览器扩展。轻松检查元素、拾取颜色、分析排版、截取屏幕截图和导出资源。",
-    "downloadChrome": "下载 Chrome 版本",
-    "downloadFirefox": "下载 Firefox 版本",
-    "downloadEdge": "下载 Edge 版本",
-    "comingSoon": "即将推出",
-    "viewOnGitHub": "在 GitHub 上查看"
+    "badge": "v2.0 · 按需注入零占用 · 支持 Chrome、Edge 与 Firefox",
+    "eyebrow": "专为设计师、前端工程师与 AI 编程打造的浏览器审查工作台",
+    "titleLine1": "像设计师一样走查，",
+    "titleLine2": "像开发者一样交付。",
+    "description": "Figma 级红线测距、一键复制含 React/Vue/Svelte 源码坐标的 AI 提示词、全站 Design System 提取、Figma 设计稿叠图与像素标尺、WCAG 无障碍体检与整页长截图——按需动态注入，闲置零内存负担。",
+    "downloadChrome": "安装 Chrome 扩展",
+    "downloadFirefox": "安装 Firefox 扩展",
+    "downloadEdge": "安装 Edge 扩展",
+    "alsoAvailable": "同时支持其他浏览器",
+    "viewOnGitHub": "GitHub 源码",
+    "trust": {
+      "zeroFootprint": "按需注入 · 闲置零占用",
+      "shadowDom": "Shadow DOM 隔离与穿透",
+      "local": "100% 本地运行无追踪",
+      "openSource": "完全免费 · MIT 开源"
+    }
+  },
+  "playground": {
+    "badge": "交互式沙盒 — 就在这里体验 v2.0",
+    "hintInspector": "点击画布中任意元素锁定选中态，悬停其他元素实时测距，还可在右侧直接切换 Tailwind 或一键复制 AI Prompt。",
+    "hintXray": "全量透视模式一次性展示页面所有可见节点的线框、尺寸标注及相邻间距。",
+    "hintLayout": "Grid / Flex 可视化模式高亮展示 CSS Grid 网格轨道与 Flex 主轴方向和间距。",
+    "hintEyedropper": "在画布上移动指针查看放大镜实时采样色值，点击即可一键复制 HEX、RGB 或 OKLCH。",
+    "copiedColor": "已复制到剪贴板",
+    "modes": {
+      "inspector": "元素审查",
+      "xray": "全量透视",
+      "layout": "Grid / Flex",
+      "eyedropper": "吸管取色"
+    },
+    "canvas": {
+      "brand": "Acme Studio",
+      "navItems": ["总览", "设计规范", "设计变量"],
+      "statusBadge": "设计走查 · v2.0",
+      "headline": "以毫米级精度打磨每一帧界面",
+      "subcopy": "无需打开臃肿的开发者工具，直接在当前网页完成红线测距、设计稿叠图、全站规范提取与 AI 上下文生成。",
+      "primaryBtn": "开始审查",
+      "secondaryBtn": "查看文档",
+      "card1Title": "间距与红线",
+      "card1Value": "16px",
+      "card1Meta": "实时标注兄弟元素间精确距离",
+      "card2Title": "字体排版层级",
+      "card2Value": "32px / 700",
+      "card2Meta": "PingFang SC · 字间距 -0.03em"
+    },
+    "panel": {
+      "title": "Gripper",
+      "selected": "已选中节点",
+      "aiRebuild": "复刻",
+      "aiFix": "修复",
+      "aiSpec": "规范",
+      "copyPrompt": "复制 Prompt",
+      "promptCopied": "已复制",
+      "boxModel": "盒模型",
+      "css": "CSS 与 Tailwind",
+      "colors": "色彩提取",
+      "typography": "排版样式",
+      "copyCss": "复制 CSS",
+      "copyTailwind": "复制 TW",
+      "copied": "已复制",
+      "copySelector": "复制选择器",
+      "typeSample": "AaBbCc 永驻心间"
+    }
+  },
+  "showcase": {
+    "eyebrow": "真实场景",
+    "title": "在任意真实网站上丝滑运行",
+    "subtitle": "零页面样式侵入、闲置零内存占用。Gripper 仅在你主动启用时动态注入独立 Shadow DOM，原站点丝毫不受干扰。",
+    "tabs": {
+      "inspector": {
+        "label": "红线测距与三视图侧边栏",
+        "caption": "点击任意组件即可锁定，查看视口边距、兄弟及父子元素红线间距；在浏览器原生侧边栏中一站检视盒模型、Tailwind 类名、实时微调样式并一键复制 AI Prompt。",
+        "highlights": [
+          "选中与悬停元素间实时像素红线（支持父子内边距精确测距）",
+          "侧边栏三视图自由切换：元素详情 / 全站设计系统 / 无障碍体检",
+          "一键复制结构化 AI Prompt、Tailwind v4 类名、计算样式与微调 Diff"
+        ]
+      },
+      "xray": {
+        "label": "全量 X-Ray 透视与智能资源导出",
+        "caption": "一键开启全局透视查看整页元素尺寸与间距；识别真实已加载 Webfont 与 @font-face 下载地址，并按图片、SVG、视频分类筛选或打包导出 ZIP。",
+        "highlights": [
+          "自动计算并标注整页兄弟元素与父子内边距间距",
+          "真实 Webfont 加载状态识别、多语言预览卡片与字体文件下载",
+          "内联 SVG 一键转 JSX / Data URI / PNG，自动还原 Next.js 与 Nuxt 原图"
+        ]
+      }
+    }
   },
   "features": {
-    "title": "强大功能",
-    "subtitle": "满足设计检查和开发的一切需求",
-    "inspector": {
-      "title": "元素检查器",
-      "description": "点击任意元素查看 CSS 属性、尺寸和计算样式等详细信息"
+    "eyebrow": "v2.0 核心能力",
+    "title": "视觉还原、设计走查与 AI 编程全链路合一",
+    "subtitle": "告别在 Figma、DevTools、取色器、截长图插件与 AI 编辑器之间来回切换，所有高频工作流一气呵成。",
+    "aiContext": {
+      "tag": "AI 编程闭环",
+      "title": "Copy for AI + 框架源码定位",
+      "description": "零侵入识别 React、Vue、Svelte 与 Astro 组件栈及开发态源码路径行号。提供「复刻 / 修复 / 规范」三模式，悬停实时预览 Markdown 提示词全文与 Token 数，自动融合实时微调 Diff 一键交给 AI。"
+    },
+    "designSystem": {
+      "tag": "规范与体检",
+      "title": "全站 Design System 提取与 Lint",
+      "description": "一键汇总整页品牌/表面/文字/边框色板、字号阶梯、圆角、间距栅格与阴影层级；自动揪出近似色冗余与对比度隐患，并支持导出 Tailwind v4、CSS 变量、W3C JSON 与双语 DESIGN.md。"
+    },
+    "designOverlay": {
+      "tag": "像素级比对",
+      "title": "Figma 设计稿叠图与响应式适配",
+      "description": "Figma 复制后直接 Cmd/Ctrl+V 粘贴或拖入 PNG/SVG。支持正常、原生 mix-blend-mode 差值与像素级卷帘比对；10%–250% 自由缩放、适配视口、贴合选中元素、方向键 1px 微调与锁定穿透。"
+    },
+    "inspectorRulers": {
+      "tag": "精密测量",
+      "title": "红线测距、开放 Shadow DOM 与像素标尺",
+      "description": "支持穿透开放 Shadow DOM 审查 Web Components，实时测量兄弟与父子内距；按住 Alt+滚轮配合面包屑 HUD 丝滑穿梭层级，拖出 Retina 标尺参考线并自动按 8px 栅格与元素边缘磁吸。"
+    },
+    "a11yAudit": {
+      "tag": "WCAG 2.1 / 2.2",
+      "title": "一键无障碍体检 (A11y Audit)",
+      "description": "覆盖 8 类核心 WCAG 自动化检查（对比度、图片 Alt、纯图标按钮、表单 Label、标题跳级、24px 触控热区与地标），支持页内可点击 #1 #2 编号标注、页面定位及单条 AI 修复 Prompt 导出。"
+    },
+    "captureSuite": {
+      "tag": "全场景截图",
+      "title": "元素、框选与整页滚动长截图",
+      "description": "Retina @2x 高清截取选中元素或自由框选区域；支持整页滚动自动拼接（含 SPA 内部滚动容器），内置 DOM + 重叠步进 + 像素行三层固定顶/底栏去重与可选品牌水印。"
     },
     "colorPicker": {
-      "title": "颜色拾取器",
-      "description": "从页面任意位置拾取颜色，放大预览并自动复制到剪贴板以便使用"
+      "title": "60fps Canvas 吸管与 OKLCH",
+      "description": "21×21 像素放大镜，按 Tab/空格 切换 HEX、RGB、HSL、OKLCH 与最近 Tailwind 色阶，附取色历史与系统原生吸管。"
     },
-    "screenshot": {
-      "title": "截图工具",
-      "description": "捕获元素截图，可自定义水印、时间戳和网格叠加选项"
+    "layoutXray": {
+      "title": "Grid / Flex 与全量 X-Ray 透视",
+      "description": "一键可视化整页 CSS Grid 轨道、Flex 主轴方向与间隙，或叠加全量节点线框与自动间距标注。"
     },
-    "typography": {
-      "title": "排版分析",
-      "description": "分析字体、大小、粗细、行高和字间距等全面的详细信息"
+    "assetsFonts": {
+      "title": "真实字体与智能资源 ZIP 打包",
+      "description": "探测真实已加载 Webfont 与下载链接，支持内联 SVG 转 JSX/PNG，并批量还原导出 Next/Nuxt 高清原图。"
     },
-    "boxModel": {
-      "title": "盒模型查看器",
-      "description": "通过交互式显示和测量可视化外边距、边框、内边距和内容"
+    "searchLiveEdit": {
+      "title": "深度元素搜索与实时样式微调",
+      "description": "跨 Light & Shadow DOM 按选择器/标签/类名搜索定位；在侧边栏直接微调间距、颜色或字号并一键复制改动 Diff。"
     },
-    "assetExport": {
-      "title": "资源导出",
-      "description": "一键直接导出图片、SVG 和其他资源以快速下载"
-    },
-    "elementSearch": {
-      "title": "元素搜索",
-      "description": "通过标签、类或 ID 搜索元素，支持键盘导航以快速访问"
-    },
-    "sidePanel": {
-      "title": "侧边栏",
-      "description": "在浏览器侧边栏中查看有组织的详细元素信息"
-    },
-    "shortcuts": {
-      "title": "键盘快捷键",
-      "description": "使用直观的快捷键提高生产力，快速访问所有操作"
-    },
-    "darkMode": {
-      "title": "深色/浅色主题",
-      "description": "系统偏好检测并支持手动切换，获得舒适的查看体验"
-    },
-    "i18n": {
-      "title": "国际化",
-      "description": "完全支持英语和中文（简体），可轻松切换语言"
-    },
-    "perTab": {
-      "title": "独立标签页状态",
-      "description": "每个浏览器标签页的扩展状态独立，更好地管理工作流程"
+    "highlights": {
+      "zeroFootprint": {
+        "title": "按需动态注入 · 闲置零占用",
+        "description": "通过 chrome.scripting 按需加载，未开启的标签页 0 KB 注入、零内存负担。"
+      },
+      "shadowDom": {
+        "title": "Shadow DOM 强隔离与穿透",
+        "description": "零样式污染原网页，同时无缝深入审查 Web Components 内部节点。"
+      },
+      "themes": {
+        "title": "深浅双色自适应",
+        "description": "自动跟随系统外观，亦可在弹窗中一键切换浅色/深色主题。"
+      },
+      "i18n": {
+        "title": "全链路中英双语一致",
+        "description": "界面文案及复制输出的 AI Prompt、DESIGN.md 与 A11y 报告均跟随语言切换。"
+      }
     }
   },
   "shortcuts": {
-    "title": "键盘快捷键",
-    "subtitle": "使用直观的键盘快捷键提高工作效率",
-    "inspector": "切换检查器模式",
-    "colorPicker": "颜色拾取器（滴管）",
-    "search": "元素搜索",
-    "sidePanel": "切换侧边栏",
-    "inspectAll": "检查所有元素",
-    "selectParent": "选择父元素",
-    "selectChild": "选择子元素",
-    "pause": "暂停/继续",
-    "close": "关闭扩展"
+    "eyebrow": "键盘优先",
+    "title": "指尖不离键盘，行云流水完成走查",
+    "subtitle": "现在就可以直接按下键盘对应按键（或点击键帽）预览功能；全面避让浏览器系统键与 Vimium 冲突。",
+    "liveHint": "试试直接按下你的键盘按键",
+    "groups": {
+      "tools": "审查、AI 与视觉质检",
+      "navigation": "截图、层级与侧边栏",
+      "control": "会话控制"
+    },
+    "items": {
+      "inspector": {
+        "label": "元素审查",
+        "detail": "悬停高亮边框与尺寸（支持穿透 Shadow DOM），点击锁定元素并开启红线测距。"
+      },
+      "copyForAi": {
+        "label": "复制 AI 提示词",
+        "detail": "一键复制「复刻 / 修复 / 规范」结构化 Markdown 上下文，自动附带框架源码路径与微调 Diff。"
+      },
+      "designOverlay": {
+        "label": "设计稿叠图",
+        "detail": "粘贴或拖入 Figma 设计稿，支持正常、差值与卷帘像素比对及响应式缩放。"
+      },
+      "rulerGuides": {
+        "label": "标尺参考线",
+        "detail": "开启 Retina 顶部/左侧像素标尺，拖出参考线并支持 8px 栅格与元素边缘磁吸。"
+      },
+      "colorPicker": {
+        "label": "吸管取色",
+        "detail": "开启 60fps 21×21 放大镜取色；按 Tab / 空格 切换 HEX、RGB、HSL、OKLCH 与 Tailwind。"
+      },
+      "layout": {
+        "label": "Grid / Flex 透视",
+        "detail": "高亮页面中所有 Grid 网格轨道与 Flex 主轴方向和间距标注。"
+      },
+      "inspectAll": {
+        "label": "全量 X-Ray 透视",
+        "detail": "同时为页面所有可见元素叠加线框、尺寸标签与自动间距标注。"
+      },
+      "search": {
+        "label": "查找元素",
+        "detail": "唤起底部悬浮搜索栏，跨 Light & Shadow DOM 按选择器、标签或类名定位。"
+      },
+      "screenshot": {
+        "label": "元素截图",
+        "detail": "Retina @2x 高清截取选中元素或当前视口，支持复制图片与可选品牌水印。"
+      },
+      "regionScreenshot": {
+        "label": "框选截图",
+        "detail": "在页面任意拖拽框选区域，即刻复制 PNG 到剪贴板或下载保存。"
+      },
+      "fullScreenshot": {
+        "label": "整页长截图",
+        "detail": "自动滚动拼接整页长图（含 SPA 内部滚动容器），三层去重固定顶/底栏。"
+      },
+      "wheelTraverse": {
+        "label": "Alt + 滚轮穿梭",
+        "detail": "按住 Alt 上下滚动丝滑切换父/子 DOM 节点，底部同步展示可点击面包屑 HUD。"
+      },
+      "sidePanel": {
+        "label": "打开侧边栏",
+        "detail": "展开三视图原生侧边栏，查看元素详情、全站设计系统与 WCAG 无障碍体检。"
+      },
+      "selectParent": {
+        "label": "父 / 子节点切换",
+        "detail": "锁定元素后使用 ↑ / ↓ 沿 DOM 路径逐级向上或向下精准切换。"
+      },
+      "globalToggle": {
+        "label": "全局一键开关",
+        "detail": "随时在当前标签页按需动态注入启用或关闭 Gripper，无需点击扩展图标。"
+      },
+      "pause": {
+        "label": "暂停 / 恢复",
+        "detail": "临时暂停审查叠层，以便正常点击和交互原网页。"
+      },
+      "shortcutsHelp": {
+        "label": "快捷键速查",
+        "detail": "在页面内直接呼出完整快捷键一览浮层，随时查阅。"
+      },
+      "close": {
+        "label": "渐进式 Esc 退出",
+        "detail": "优先退出当前浮层/模式，其次取消元素选中，最后再次按下才关闭扩展防误触。"
+      }
+    }
   },
   "installation": {
-    "title": "安装",
-    "subtitle": "几秒钟即可开始使用 Gripper",
-    "fromStore": "从浏览器商店",
-    "manual": "手动安装",
-    "step1": "克隆仓库",
-    "step2": "安装依赖",
-    "step3": "构建扩展",
-    "step4": "在浏览器中加载",
-    "chromeStore": "Chrome Web Store: 立即下载",
-    "firefoxStore": "Firefox Add-ons: 立即下载",
-    "edgeStore": "Edge Add-ons: 立即下载"
+    "eyebrow": "快速开始",
+    "title": "几秒完成安装，亦支持从源码构建",
+    "subtitle": "已正式上架各大主流浏览器应用商店，也可随时克隆开源 Monorepo 自由定制。",
+    "fromStore": "官方应用商店",
+    "fromStoreDesc": "一键安装，自动获取最新功能与修复更新，覆盖主流 Chromium 与 Firefox 内核。",
+    "recommended": "当前浏览器推荐",
+    "availableNow": "已上架",
+    "stores": {
+      "chrome": {
+        "name": "Chrome 应用商店",
+        "desc": "适用于 Chrome、Arc、Brave 等 Chromium 浏览器"
+      },
+      "edge": {
+        "name": "Microsoft Edge 加载项",
+        "desc": "Microsoft Edge 官方商店原生安装包"
+      },
+      "firefox": {
+        "name": "Firefox 附加组件 (AMO)",
+        "desc": "支持 Firefox 128+ 按需注入与原生侧边栏模式"
+      }
+    },
+    "manual": "从源码本地构建",
+    "manualDesc": "欢迎查看源码、参与贡献或使用 pnpm 本地构建任意浏览器版本。",
+    "copy": "复制",
+    "copied": "已复制",
+    "steps": {
+      "clone": "克隆仓库并安装依赖",
+      "build": "构建目标浏览器包",
+      "loadChrome": "打开 chrome://extensions → 开启「开发者模式」→ 加载已解压的扩展程序 → 选择 packages/extension/dist",
+      "loadEdge": "打开 edge://extensions → 开启「开发人员模式」→ 加载解压缩的扩展 → 选择 packages/extension/dist-edge",
+      "loadFirefox": "打开 about:debugging → 此 Firefox → 临时载入附加组件 → 选择 packages/extension/dist-firefox/manifest.json"
+    }
+  },
+  "cta": {
+    "title": "告别肉眼对齐像素。",
+    "subtitle": "安装一次 Gripper，把你的每一个浏览器标签页变成专业级视觉走查与 AI 交付工作台——闲置零开销。",
+    "primaryFallback": "免费安装 Gripper",
+    "secondary": "查看开源代码"
   },
   "footer": {
-    "description": "一款为开发者和设计师打造的强大浏览器扩展",
-    "resources": "资源",
-    "documentation": "文档",
-    "github": "GitHub",
-    "issues": "问题",
-    "community": "社区",
-    "license": "许可证",
-    "madeWith": "用 ❤️ 为设计师和开发者打造",
-    "copyright": "© 2025 Gripper. 保留所有权利。",
-    "byAuthor": "By @isboyjc"
-  },
-  "nav": {
-    "features": "功能",
-    "shortcuts": "快捷键",
-    "installation": "安装",
-    "github": "GitHub"
+    "description": "专为设计师、前端工程师与 AI 辅助开发打造的精密浏览器审查工具。MIT 开源、本地优先、按需注入零占用。",
+    "browsers": "支持浏览器",
+    "resources": "相关资源",
+    "community": "联系作者",
+    "github": "GitHub 仓库",
+    "issues": "反馈问题 / 建议",
+    "changelog": "更新日志",
+    "license": "MIT 开源协议",
+    "madeWith": "为设计师与开发者匠心打造",
+    "copyright": "© 2026 Gripper. 基于 MIT 协议开源。",
+    "byAuthor": "作者 @isboyjc"
   }
 }
