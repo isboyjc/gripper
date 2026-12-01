@@ -10,7 +10,7 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.isboyjc.com";
+const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.dev";
 
 export async function generateMetadata({
   params,

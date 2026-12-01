@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://gripper.isboyjc.com/sitemap.xml
+Sitemap: https://gripper.dev/sitemap.xml

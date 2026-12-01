@@ -1,6 +1,6 @@
 # Gripper Website
 
-This is the official website for Gripper browser extension.
+Official website and interactive live sandbox for [Gripper](https://gripper.dev) — Precision DevTools for Designers, Frontend Engineers & AI Coding.
 
 ## Tech Stack
 

@@ -2,7 +2,7 @@ import { MetadataRoute } from "next";
 import { routing } from "@/i18n/routing";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.isboyjc.com";
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://gripper.dev";
 
   const routes = routing.locales.flatMap((locale) => [
     {

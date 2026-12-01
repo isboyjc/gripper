@@ -350,7 +350,7 @@ export function App() {
         {/* 官网链接 */}
         <button
           type="button"
-          onClick={() => chrome.tabs.create({ url: 'https://gripper.isboyjc.com' })}
+          onClick={() => chrome.tabs.create({ url: 'https://gripper.dev' })}
           className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs hover:bg-accent transition-colors cursor-pointer text-left"
         >
           <ExternalLink size={15} className="text-muted-foreground shrink-0" />

@@ -24,7 +24,7 @@ describe('background dynamic injector', () => {
     expect(isRestrictedTabUrl('about:blank')).toBe(true)
     expect(isRestrictedTabUrl('https://chromewebstore.google.com/detail/xyz')).toBe(true)
     expect(isRestrictedTabUrl('https://addons.mozilla.org/en-US/firefox/')).toBe(true)
-    expect(isRestrictedTabUrl('https://gripper.isboyjc.com')).toBe(false)
+    expect(isRestrictedTabUrl('https://gripper.dev')).toBe(false)
     expect(isRestrictedTabUrl('http://localhost:3000')).toBe(false)
   })
 

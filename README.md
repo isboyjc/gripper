@@ -1,228 +1,222 @@
-# Gripper - DevTools for Designers
+<div align="center">
+  <a href="https://gripper.dev">
+    <img src="packages/website/public/icons/icon.png" width="84" height="84" alt="Gripper Logo" />
+  </a>
 
-<p align="center">
-  <img src="packages/extension/public/icons/logo.svg" width="80" height="80" alt="Gripper Logo">
-</p>
+  <h1>Gripper</h1>
 
-<p align="center">
-  <strong>A powerful browser extension designed for developers and designers</strong>
-</p>
+  <p>
+    <strong>Precision Browser DevTools for Designers, Frontend Engineers & AI Coding</strong>
+  </p>
 
-<p align="center">
-  Inspect elements, pick colors, analyze typography, capture screenshots, and export assets with ease
-</p>
+  <p>
+    Inspect Figma-style redlines · Copy AI-ready prompts with React/Vue/Svelte source paths · Extract Design Systems · Overlay Figma mockups · Audit WCAG A11y · Capture full-page screenshots — <strong>with zero idle footprint</strong>.
+  </p>
 
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#usage">Usage</a> •
-  <a href="#keyboard-shortcuts">Shortcuts</a> •
-  <a href="#development">Development</a>
-</p>
+  <p>
+    <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+  </p>
+
+  <p>
+    <a href="https://gripper.dev">
+      <img src="https://img.shields.io/badge/Website-gripper.dev-18181b?style=flat-square&logo=googlechrome&logoColor=white" alt="Website" />
+    </a>
+    <a href="https://github.com/isboyjc/gripper/releases/latest">
+      <img src="https://img.shields.io/badge/Release-v2.0.0-3b82f6?style=flat-square" alt="Release v2.0.0" />
+    </a>
+    <a href="https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb">
+      <img src="https://img.shields.io/badge/Chrome-Web%20Store-0f766e?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome Web Store" />
+    </a>
+    <a href="https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn">
+      <img src="https://img.shields.io/badge/Edge-Add--ons-0284c7?style=flat-square&logo=microsoftedge&logoColor=white" alt="Edge Add-ons" />
+    </a>
+    <a href="https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers">
+      <img src="https://img.shields.io/badge/Firefox-AMO%20128%2B-ea580c?style=flat-square&logo=firefoxbrowser&logoColor=white" alt="Firefox Add-ons" />
+    </a>
+    <a href="./LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License" />
+    </a>
+  </p>
+
+  <p>
+    <a href="https://gripper.dev">Official Website & Live Sandbox</a> •
+    <a href="#-capabilities-v20">Capabilities</a> •
+    <a href="#-keyboard-shortcuts">Shortcuts</a> •
+    <a href="#-installation">Installation</a> •
+    <a href="#-development">Development</a>
+  </p>
+</div>
 
 ---
 
-## ✨ Features (v2.0)
+## Preview
 
-| Feature | Description |
-|---------|-------------|
-| 🤖 **Copy for AI + Framework Locator** | Detect React / Vue / Svelte / Astro component stacks & dev source paths; copy localized `Rebuild / Fix / Spec` Markdown prompts (`Shift+A`) with live preview & Live Edit CSS diffs |
-| 🎨 **Full-Page Design System & Lint** | Extract color roles, typography scale, radii, spacing & shadows; run consistency checks and export to `Tailwind v4`, `CSS Vars`, `W3C JSON`, or `DESIGN.md` |
-| 🖼️ **Figma Design Overlay** | Paste (`Cmd/Ctrl+V`) or drop mockups for Normal / Difference / Split pixel comparison with `10%–250%` responsive scaling, `Fit View`, `Match Element`, 1px nudging & click-through lock (`Shift+D`) |
-| 📏 **Pixel Rulers & Draggable Guides** | Retina canvas rulers with `Shift` 8px grid & 4px element-edge snapping plus adjacent guide distance pills (`Shift+M`) |
-| ♿ **One-Click A11y Audit** | 8 automated WCAG 2.1/2.2 checks across Light & open Shadow DOM, clickable `#1 #2` page pins, and single-issue AI fix prompts |
-| 📸 **Element, Region & Full-Page Capture** | `@2x` Retina element (`C`), custom region (`Shift+C`), and full-page scroll stitching (`Shift+S`) with SPA container support & 3-layer fixed header/footer deduplication |
-| 🎯 **Redline Inspector & Shadow DOM** | Live sibling & parent-child redlines, Floating Quick Card, `Alt+Scroll` breadcrumb traversal, and open Shadow DOM piercing (`V`) |
-| 💧 **60fps Canvas Eyedropper** | 21×21 pixel loupe with `Tab/Space` format cycling (`HEX`, `RGB`, `HSL`, `OKLCH`, `Tailwind`), color history & native system picker (`I`) |
-| 📐 **Grid / Flex, X-Ray & Live Edit** | Visualize CSS Grid/Flex tracks (`G`), X-Ray all spacing (`A`), deep element search (`F`), and live inline style editing with diff export |
-| 📦 **Real Fonts & Smart Asset ZIP** | Detect real loaded Webfonts & `@font-face` downloads; export SVGs as JSX / Data URI / PNG; unwrap Next/Nuxt originals and batch-download ZIP |
-| ⚡ **Zero Idle Footprint** | Dynamically injected via `chrome.scripting` only when activated — 0 KB overhead on idle tabs |
-| 🌍 **Cross-Browser & Bilingual** | Native Chrome, Edge & Firefox 128+ support, Dark/Light/System themes, and full EN & 简体中文 parity |
+<table>
+  <tr>
+    <td width="50%">
+      <img src="packages/website/public/screenshots/inspector-demo.png" alt="Gripper Redline Inspector & Side Panel" />
+      <p align="center"><sub><strong>Redline Inspector & Native Side Panel</strong> — live element spacing, Box Model, CSS/Tailwind & AI Prompt</sub></p>
+    </td>
+    <td width="50%">
+      <img src="packages/website/public/screenshots/xray-demo.png" alt="Gripper X-Ray Mode & Asset Extractor" />
+      <p align="center"><sub><strong>X-Ray Mode & Asset Extractor</strong> — global spacing overlay, typography specimens & batch ZIP export</sub></p>
+    </td>
+  </tr>
+</table>
 
-## ⌨️ Keyboard Shortcuts
+> Try the live interactive Gripper sandbox directly in your browser at **[gripper.dev](https://gripper.dev)**.
 
-| Key | Action |
-|-----|--------|
-| `Alt+Shift+G` | Toggle Gripper globally on current tab |
-| `V` | Toggle Inspector Mode |
-| `Shift+A` | Copy AI Context Prompt (`Rebuild / Fix / Spec`) |
-| `Shift+D` | Toggle Figma Design Overlay |
-| `Shift+M` | Toggle Pixel Rulers & Guides |
-| `I` | Color Picker (`Tab`/`Space` cycles format) |
-| `C` | Element / Viewport Screenshot |
-| `Shift+C` | Region Screenshot |
-| `Shift+S` | Full-Page Scroll Capture |
-| `G` | Grid / Flexbox Visualizer |
-| `A` | X-Ray Inspect All |
-| `F` | Deep Element Search |
-| `S` | Open Native Side Panel (`Element / Design / A11y`) |
-| `Alt+Scroll` / `↑` `↓` | Traverse Parent / Child DOM nodes |
-| `P` | Pause / Resume |
-| `?` | Keyboard Shortcuts Cheatsheet |
-| `Esc` | Progressive Cancel / Close Gripper |
+---
 
-## 📦 Installation
+## Why Gripper v2.0?
 
-### From Browser Store
+- **Zero Idle Footprint** — Dynamically injected via `chrome.scripting` only when you activate it (`Alt+Shift+G` or toolbar click). Uninspected tabs incur **0 KB JS injection, 0 DOM nodes, and 0 memory overhead**.
+- **Built for Modern Visual QA & AI Coding** — Bridges the gap between live DOM inspection, Figma pixel verification, WCAG accessibility checks, and structured context handoff to Cursor, Claude Code, Antigravity, or v0.
+- **100% Local & Private** — Runs completely inside your browser with zero telemetry, zero remote code execution, and Shadow DOM style isolation so inspected sites remain untouched.
+- **Tiny Cross-Browser Footprint** — Just **0.28 MB** packaged across Chrome, Edge, and Firefox 128+, with full native **English & 简体中文** parity across UI and copied outputs.
 
-- **Chrome Web Store**: [Install for Chrome](https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb)
-- **Microsoft Edge Add-ons**: [Install for Edge](https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn)
-- **Firefox Add-ons (AMO)**: [Install for Firefox 128+](https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers)
+---
 
-### Manual Installation
+## Capabilities (v2.0)
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/isboyjc/gripper.git
-   cd gripper
-   ```
+### 1. AI Coding Context & Design Systems
 
-2. Install dependencies:
-   ```bash
-   pnpm install
-   ```
+| Feature | Shortcut | What It Does |
+|---|---|---|
+| **Copy for AI + Framework Locator** | `Shift+A` | Zero-intrusion MAIN-world bridge detects **React, Vue, Svelte & Astro** component stacks with dev source file & line numbers. Switch between **Rebuild / Fix / Spec** modes, inspect the live syntax-highlighted Markdown preview & token estimate on hover, and automatically bundle **Live Edit CSS diffs**. |
+| **Full-Page Design System & Lint** | `S` → Design | Scans the entire page to extract semantic color roles (brand/surface/text/border), typography scale, border radii, spacing grid, and shadows. Computes a consistency score, flags near-duplicate colors or low contrast, and exports to **Tailwind v4 `@theme`**, **CSS Vars**, **W3C JSON**, or bilingual **`DESIGN.md`**. |
+| **CSS ↔ Tailwind v4 & Live Edit** | `S` → Element | One-click computed CSS or Tailwind v4 utility class copy, property search filter, and inline style tweaking (`padding`, `margin`, `font-size`, `color`, etc.) with one-click CSS diff export. |
 
-3. Build the extension:
-   ```bash
-   pnpm build:chrome   # For Chrome
-   pnpm build:firefox  # For Firefox
-   pnpm build:edge     # For Edge
-   ```
+### 2. Visual QA & Pixel Alignment
 
-4. Load in browser:
-   - **Chrome**: Go to `chrome://extensions/` → Enable "Developer mode" → Click "Load unpacked" → Select `packages/extension/dist`
-   - **Firefox**: Go to `about:debugging` → Click "This Firefox" → Click "Load Temporary Add-on" → Select any file in `packages/extension/dist-firefox`
-   - **Edge**: Go to `edge://extensions/` → Enable "Developer mode" → Click "Load unpacked" → Select `packages/extension/dist-edge`
+| Feature | Shortcut | What It Does |
+|---|---|---|
+| **Figma Design Overlay** | `Shift+D` | Paste directly from Figma (`Cmd/Ctrl+V`) or drop PNG/JPG/SVG mockups. Compare with **Normal**, native `mix-blend-mode: difference`, or pixel-aligned **Split** wipe. Supports **10%–250%** free scaling, editable `%` & `W(px)`, corner drag resize, **Fit View**, **Match Selected Element**, 1px/10px arrow nudging, click-through **Lock**, and jump-free **Scroll / Fixed** toggle. |
+| **Pixel Rulers & Draggable Guides** | `Shift+M` | Zero-rerender Retina `<canvas>` top & left rulers. Drag horizontal/vertical guides with `Shift` **8px grid snap** and **4px selected-element edge snap**, live adjacent guide distance pills (`↔ / ↕`), and double-click or drag-back removal. |
+| **Redlines & Open Shadow DOM** | `V` / `Alt+Scroll` | Click to lock any node — including elements inside open **Shadow DOM** Web Components — measure live sibling & parent-child padding redlines, inspect via the **Floating Quick Card**, and traverse ancestors/children smoothly with `Alt+Scroll` and a clickable **Breadcrumb HUD**. |
 
-## 🚀 Usage
+### 3. Accessibility & Full-Page Capture
 
-1. **Activate Extension**
-   - Click the Gripper icon in your browser toolbar
-   - The floating toolbar will appear on the page
+| Feature | Shortcut | What It Does |
+|---|---|---|
+| **One-Click WCAG A11y Audit** | `S` → A11y | Runs **8 automated WCAG 2.1/2.2 checks** (contrast, image `alt`, icon button names, link text, form labels, heading hierarchy, 24×24px tap targets, landmarks & focus) across Light & Shadow DOM. Displays clickable `#1 #2` page pins, smooth locate, single-issue **AI Fix Prompts**, and Markdown audit reports. |
+| **Element, Region & Full-Page Capture** | `C` / `Shift+C` / `Shift+S` | `@2x` Retina element snapshots, custom drag region capture, and **auto-scrolling full-page stitching** (supports both window and SPA internal scroll containers) with **3-layer fixed header/footer deduplication** (DOM + 85% overlap stepping + pixel edge band cropping) and optional branded watermark. |
 
-2. **Available Tools**
-   - **Inspector** (`V`): Click elements to inspect their CSS properties and dimensions
-   - **Eyedropper** (`I`): Pick colors from anywhere on the page with magnified preview
-   - **Element Search** (`F`): Search and navigate elements by tag, class, or ID
-   - **Inspect All** (`A`): View all elements on the page with visual overlays
-   - **Screenshot**: Capture element screenshots with customizable settings
-   - **Side Panel** (`S`): View detailed information in browser side panel
+### 4. Precision Utilities
 
-3. **Screenshot Settings**
-   - Open popup to configure screenshot options:
-     - Show/hide watermark
-     - Include/exclude timestamp
-     - Expand capture area
-     - Show grid overlay
+- **60fps Canvas Eyedropper (`I`)** — 21×21 magnified pixel loupe; press `Tab` / `Space` to cycle **HEX / RGB / HSL / OKLCH / Tailwind**, with persistent picked color history and native system `EyeDropper` support.
+- **Grid / Flexbox Visualizer (`G`) & X-Ray (`A`)** — Expose CSS Grid tracks, Flexbox axes/gaps, or inspect all visible bounding boxes & spacing dimensions at once.
+- **Deep Element Search (`F`)** — Query across Light & Shadow DOM by CSS selector, tag, `.class`, or `#id` with smooth scroll highlighting.
+- **Real Webfont Audit & Smart Asset ZIP** — Detect actually loaded Webfonts & `@font-face` download URLs, copy inline SVGs as **SVG / JSX / Data URI / PNG**, unwrap Next.js & Nuxt original images, filter `1×1` tracking pixels, and batch-download as ZIP.
 
-4. **Theme & Language**
-   - Toggle between light/dark/system theme in popup
-   - Switch between English and Chinese languages
+---
 
-5. **Close Extension**
-   - Press `Esc` or click the power button in popup
+## Keyboard Shortcuts
 
-## 🛠️ Development
+Designed to stay out of the way of native browser combos (`Cmd/Ctrl+*`) and Vimium bindings:
 
-### Tech Stack
+| Group | Shortcut | Action |
+|---|---|---|
+| **Global** | `Alt+Shift+G` | Toggle Gripper on active tab (injects on demand) |
+| **Inspect & AI** | `V` | Toggle Element Inspector |
+| | `Shift+A` | Copy AI Context Prompt (`Rebuild` / `Fix` / `Spec`) |
+| | `Alt+Scroll` / `↑` `↓` | Traverse Parent / Child DOM nodes (with Breadcrumb HUD) |
+| | `F` | Deep Element Search (Light & Shadow DOM) |
+| | `A` | X-Ray Inspect All |
+| | `G` | Grid / Flexbox Visualizer |
+| **Visual QA** | `Shift+D` | Toggle Figma Design Overlay (arrows nudge 1px, `Shift+Arrows` 10px) |
+| | `Shift+M` | Toggle Pixel Rulers & Guides (`Shift` snaps 8px) |
+| | `I` | Color Eyedropper (`Tab` / `Space` cycles format) |
+| **Capture** | `C` | Element / Viewport Screenshot (`@2x` PNG) |
+| | `Shift+C` | Drag Region Capture |
+| | `Shift+S` | Full-Page Scroll Capture (`Esc` cancels anytime) |
+| **Panel & Control** | `S` | Open Native Side Panel (`Element` / `Design` / `A11y`) |
+| | `P` | Pause / Resume Inspection Overlays |
+| | `?` | Open Shortcuts Cheatsheet |
+| | `Esc` | Progressive Exit (active mode → clear selection → close Gripper) |
 
-- **React 19** - UI Framework
-- **TypeScript** - Type Safety
-- **Tailwind CSS v4** - Styling
-- **Vite** - Build Tool
-- **Zustand** - State Management
-- **Lucide React** - Icons
-- **Vitest** - Unit Testing
-- **Framer Motion** - Animations
+---
 
-### Project Structure
+## Installation
 
-```
-gripper/
-├── packages/
-│   ├── extension/          # 🧩 Browser Extension
-│   │   ├── src/
-│   │   │   ├── background/ # Service Worker
-│   │   │   ├── content/    # Content Script & UI
-│   │   │   │   └── ui/
-│   │   │   │       ├── Toolbar/      # Floating Toolbar
-│   │   │   │       ├── Eyedropper/   # Color Picker
-│   │   │   │       ├── ElementSearch/# Search Feature
-│   │   │   │       └── InspectAll/   # Full Page Inspection
-│   │   │   ├── popup/      # Popup UI
-│   │   │   ├── sidepanel/  # Side Panel UI
-│   │   │   ├── stores/     # Zustand Stores
-│   │   │   ├── hooks/      # Custom Hooks
-│   │   │   ├── i18n/       # Internationalization
-│   │   │   └── types/      # TypeScript Types
-│   │   └── public/         # Static Assets
-│   │
-│   └── website/            # 🌐 Official Website
-│       └── src/
-│
-├── package.json            # Monorepo Root
-└── pnpm-workspace.yaml
-```
+### Official Browser Stores (Recommended)
 
-### Commands
+| Browser | Store | Minimum Version |
+|---|---|---|
+| **Chrome / Arc / Brave / Chromium** | [Install from Chrome Web Store](https://chromewebstore.google.com/detail/gripper-devtools-for-desi/agdhjedbmiogeekikhifhahgelhahbhb) | Chrome 116+ |
+| **Microsoft Edge** | [Install from Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/gripper-devtools-for-de/pannoklocjjbimmifjanjchpbfonbkhn) | Edge 116+ |
+| **Mozilla Firefox** | [Install from Firefox Add-ons (AMO)](https://addons.mozilla.org/en-US/firefox/addon/gripper-devtools-for-designers) | Firefox 128+ |
 
-| Command | Description |
-|---------|-------------|
-| `pnpm dev` | Start extension dev (Chrome) |
-| `pnpm dev:firefox` | Start extension dev (Firefox) |
-| `pnpm dev:website` | Start website dev server |
-| `pnpm build` | Build all browser extensions |
-| `pnpm build:chrome` | Build Chrome extension |
-| `pnpm build:firefox` | Build Firefox extension |
-| `pnpm build:edge` | Build Edge extension |
-| `pnpm build:website` | Build website |
-| `pnpm test` | Run tests |
-| `pnpm test:coverage` | Run tests with coverage |
-| `pnpm lint` | Lint code |
+Pre-built release zips are also attached to every [GitHub Release](https://github.com/isboyjc/gripper/releases).
 
-### Running Tests
+### Build from Source
 
 ```bash
-# Run all tests
-pnpm test
+# 1. Clone and install dependencies (Node.js >= 18, pnpm >= 8)
+git clone https://github.com/isboyjc/gripper.git
+cd gripper
+pnpm install
 
-# Run tests with UI
-pnpm test:ui
-
-# Run tests with coverage
-pnpm test:coverage
+# 2. Build for your target browser
+pnpm build:chrome    # -> packages/extension/dist
+pnpm build:edge      # -> packages/extension/dist-edge
+pnpm build:firefox   # -> packages/extension/dist-firefox
 ```
 
-## 🌍 Internationalization
-
-Gripper supports:
-- 🇺🇸 English
-- 🇨🇳 简体中文
-
-Language is auto-detected from browser settings, or can be changed in the popup.
-
-## 📄 License
-
-[MIT](LICENSE)
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 👤 Author
-
-**isboyjc**
-
-- GitHub: [@isboyjc](https://github.com/isboyjc)
+Load the unpacked extension in your browser:
+- **Chrome**: `chrome://extensions` → Enable **Developer mode** → **Load unpacked** → select `packages/extension/dist`
+- **Edge**: `edge://extensions` → Enable **Developer mode** → **Load unpacked** → select `packages/extension/dist-edge`
+- **Firefox**: `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `packages/extension/dist-firefox/manifest.json`
 
 ---
 
-<p align="center">
-  Made with ❤️ for designers and developers
-</p>
+## Development
+
+### Monorepo Architecture
+
+```text
+gripper/
+├── packages/
+│   ├── extension/                  # Cross-browser MV3 Extension (React 19 + Vite + Tailwind v4)
+│   │   ├── src/
+│   │   │   ├── background/         # Service Worker + On-Demand Dynamic Injector
+│   │   │   ├── content/            # Shadow DOM UI (Toolbar, QuickCard, DesignOverlay, Rulers, A11yOverlay)
+│   │   │   │   └── pageBridge.ts   # MAIN-world zero-intrusion React/Vue/Svelte/Astro bridge
+│   │   │   ├── sidepanel/          # 3-Tab Native Side Panel (Element / Design System / A11y Audit)
+│   │   │   ├── popup/              # Per-tab toggle, theme, locale & screenshot preferences
+│   │   │   ├── lib/                # DOM Analyzer, AI Context, Design System, A11y, Full-Page Capture, Shadow DOM
+│   │   │   └── __tests__/          # 17 Vitest test suites (83 unit & bilingual UI tests)
+│   │   ├── scripts/                # Icon generator & multi-browser ZIP packager
+│   │   └── releases/               # Packaged Chrome / Edge / Firefox release zips
+│   └── website/                    # Official website & live sandbox (Next.js 15 + next-intl)
+└── package.json                    # pnpm workspace root & Changesets release scripts
+```
+
+### Common Commands
+
+```bash
+pnpm dev                # Watch-build Chrome extension
+pnpm dev:firefox        # Watch-build Firefox extension
+pnpm dev:edge           # Watch-build Edge extension
+pnpm dev:website        # Start official website locally (http://localhost:3000)
+
+pnpm test               # Run Vitest test suites
+pnpm lint:all           # Lint extension & website
+pnpm build              # Typecheck, build all 3 browsers & package release ZIPs
+pnpm build:all          # Build extension + website
+```
+
+---
+
+## Roadmap
+
+- **v2.x — Deeper AI Agent Integration**: Planned MCP Bridge & agent-native workflows for direct live browser inspection from AI coding tools.
+- Contributions, bug reports, and feature ideas are warmly welcome via [GitHub Issues](https://github.com/isboyjc/gripper/issues) and Pull Requests.
+
+---
+
+## License & Author
+
+Released under the [MIT License](./LICENSE).
+
+Crafted by **[@isboyjc](https://github.com/isboyjc)** · [Website](https://gripper.dev) · [X / Twitter](https://x.com/isboyjc) · [YouTube](https://www.youtube.com/@isboyjc) · [Bilibili](https://space.bilibili.com/445033268)
